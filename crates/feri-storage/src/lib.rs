@@ -137,6 +137,14 @@ impl Storage {
                 decision    TEXT NOT NULL,
                 PRIMARY KEY (origin, permission)
             );
+
+            CREATE TABLE IF NOT EXISTS settings (
+                key         TEXT PRIMARY KEY,
+                value       TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_history_visited_at
+                ON history (visited_at DESC);
             "#,
         )?;
         Ok(())
@@ -154,6 +162,11 @@ impl Storage {
             "#,
             params![url, title, visited_at],
         )?;
+        Ok(())
+    }
+
+    pub fn clear_history(&self) -> Result<()> {
+        self.conn.execute("DELETE FROM history", [])?;
         Ok(())
     }
 
@@ -300,6 +313,29 @@ impl Storage {
             .as_deref()
             .map(PermissionDecision::from_db)
             .unwrap_or(PermissionDecision::Ask))
+    }
+
+    pub fn set_setting(&self, key: &str, value: &str) -> Result<()> {
+        self.conn.execute(
+            r#"
+            INSERT INTO settings (key, value)
+            VALUES (?1, ?2)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+            "#,
+            params![key, value],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_setting(&self, key: &str) -> Result<Option<String>> {
+        self.conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = ?1",
+                params![key],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()
+            .map_err(StorageError::from)
     }
 }
 

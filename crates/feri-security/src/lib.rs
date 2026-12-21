@@ -79,27 +79,56 @@ pub fn check_https_only(raw_url: &str, https_only_enabled: bool) -> NavigationSe
     NavigationSecurityDecision::Allow
 }
 
-/// Decision for `NewWindowRequested` (popup / popunder guard).
+/// Decision for `NewWindowRequested` (popup / OAuth / mail / popunder guard).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PopupDecision {
+    /// Open in a normal Feri Browser tab (same-site or explicit user link).
     Allow,
+    /// Open in a dedicated `AuthPopup` window with an unforgeable read-only origin bar.
+    AllowAuthPopup,
+    /// Block unsolicited third-party popunders commonly used for click-jacking around video players.
     BlockThirdParty,
 }
 
-/// Blocks unsolicited third-party popups commonly used for click-jacking around video players.
+const TRUSTED_AUTH_DOMAINS: &[&str] = &[
+    "wp.pl",
+    "o2.pl",
+    "onet.pl",
+    "interia.pl",
+    "accounts.google.com",
+    "login.microsoftonline.com",
+    "login.live.com",
+    "appleid.apple.com",
+    "github.com",
+    "paypal.com",
+];
+
+fn is_trusted_auth_host(host: &str) -> bool {
+    let lower = host.to_ascii_lowercase();
+    TRUSTED_AUTH_DOMAINS
+        .iter()
+        .any(|d| lower == *d || lower.ends_with(&format!(".{d}")))
+}
+
+/// Evaluates popups so mail/OAuth/bank logins open safely while unsolicited popunders stay blocked.
 pub fn evaluate_popup(source_url: &str, target_url: &str, user_initiated: bool) -> PopupDecision {
     let (Ok(src), Ok(dst)) = (Url::parse(source_url), Url::parse(target_url)) else {
         return PopupDecision::BlockThirdParty;
     };
+    if !matches!(dst.scheme(), "https" | "http") {
+        return PopupDecision::BlockThirdParty;
+    }
     let (Some(src_host), Some(dst_host)) = (src.host_str(), dst.host_str()) else {
         return PopupDecision::BlockThirdParty;
     };
+    if is_trusted_auth_host(dst_host) && user_initiated {
+        return PopupDecision::AllowAuthPopup;
+    }
     if same_site_suffix(src_host, dst_host) {
         return PopupDecision::Allow;
     }
     if user_initiated {
-        // Explicit cross-site navigation can still be confirmed in UI when desired.
-        PopupDecision::BlockThirdParty
+        PopupDecision::AllowAuthPopup
     } else {
         PopupDecision::BlockThirdParty
     }
@@ -202,7 +231,7 @@ mod tests {
     }
 
     #[test]
-    fn popup_guard_blocks_third_party_popups() {
+    fn popup_guard_blocks_unsolicited_and_allows_auth_mail() {
         assert_eq!(
             evaluate_popup(
                 "https://video.example.com/watch",
@@ -218,6 +247,22 @@ mod tests {
                 false
             ),
             PopupDecision::BlockThirdParty
+        );
+        assert_eq!(
+            evaluate_popup("https://wp.pl/", "https://poczta.wp.pl/", true),
+            PopupDecision::AllowAuthPopup
+        );
+        assert_eq!(
+            evaluate_popup("https://o2.pl/", "https://poczta.o2.pl/", true),
+            PopupDecision::AllowAuthPopup
+        );
+        assert_eq!(
+            evaluate_popup(
+                "https://example.com/",
+                "https://accounts.google.com/o/oauth2/auth",
+                true
+            ),
+            PopupDecision::AllowAuthPopup
         );
     }
 }

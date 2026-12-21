@@ -1,55 +1,106 @@
-//! Isolated Windows WebView2 COM hooks:
-//! - 3-arg `AddWebResourceRequestedFilterWithRequestSourceKinds("*", ALL, SOURCE_KINDS_ALL)`
-//!   so cross-origin `<iframe>`s and workers are intercepted by `adblock-rust`
-//! - `SetPreferredTrackingPreventionLevel(BALANCED)` inside Chromium
-//! - Optional unpacked MV3 extension loading (e.g. uBlock Origin Lite / AdGuard)
+//! Isolated Windows WebView2 COM helpers:
+//! - Native WebView2 Tracking Prevention (`BALANCED`)
+//! - Automatic loading of all unpacked MV3 extensions in
+//!   `%LOCALAPPDATA%\FeriBrowser\extensions\` (e.g. AdGuard MV3 v5.6.3)
+//! - Returns the loaded extension ID so clicking the AdGuard button opens
+//!   its real popup (`chrome-extension://<id>/pages/popup.html`).
+//!
+//! No `WebResourceRequested("*")` COM hook is registered so page loads run at
+//! full native Chromium speed with zero lag.
 //!
 //! This is the ONLY module in the entire workspace permitted to use `unsafe`.
 #![allow(unsafe_code)]
 
-use std::cell::RefCell;
-use std::path::Path;
-use std::rc::Rc;
+use std::fs;
+use std::path::{Path, PathBuf};
 
-use feri_adblock::ResourceKind;
-use feri_engine::InterceptOutcome;
 use tracing::{info, warn};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    ICoreWebView2Environment, ICoreWebView2Profile3, ICoreWebView2Profile7, ICoreWebView2_13,
-    ICoreWebView2_2, ICoreWebView2_22, COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_BALANCED,
-    COREWEBVIEW2_WEB_RESOURCE_CONTEXT, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
-    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT,
-    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA,
-    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET,
-    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_WEBSOCKET,
-    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST,
-    COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL,
+    ICoreWebView2Profile2, ICoreWebView2Profile3, ICoreWebView2Profile7, ICoreWebView2_13,
+    ICoreWebView2_3, COREWEBVIEW2_PERMISSION_STATE_DENY,
+    COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_BALANCED,
 };
-use webview2_com::{ProfileAddBrowserExtensionCompletedHandler, WebResourceRequestedEventHandler};
-use windows::core::{w, Interface, HSTRING, PWSTR};
+use webview2_com::{
+    ClearBrowsingDataCompletedHandler, ContainsFullScreenElementChangedEventHandler,
+    PermissionRequestedEventHandler, ProcessFailedEventHandler,
+    ProfileAddBrowserExtensionCompletedHandler, TrySuspendCompletedHandler,
+};
+use windows::core::{Interface, HSTRING, PWSTR};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetWindowLongPtrW, SetWindowLongPtrW, ShowWindow, GWL_EXSTYLE, SW_HIDE, SW_SHOWNOACTIVATE,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+};
 use wry::WebViewExtWindows;
 
-use crate::{AppState, UserEvent};
+use crate::UserEvent;
 
-fn map_resource_kind(ctx: COREWEBVIEW2_WEB_RESOURCE_CONTEXT) -> ResourceKind {
-    if ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT {
-        ResourceKind::MainFrame
-    } else if ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT {
-        ResourceKind::Script
-    } else if ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET {
-        ResourceKind::Stylesheet
-    } else if ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE {
-        ResourceKind::Image
-    } else if ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT {
-        ResourceKind::Font
-    } else if ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA {
-        ResourceKind::Media
-    } else if ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST {
-        ResourceKind::XmlHttpRequest
-    } else if ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_WEBSOCKET {
-        ResourceKind::WebSocket
-    } else {
-        ResourceKind::Other
+/// Applies `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW` so the omnibox popup floats
+/// above the webpage without ever stealing keyboard focus or showing in Alt-Tab
+/// (matches Chromium/Brave `OmniboxPopupViewViews` on Windows).
+pub fn make_window_no_activate(hwnd_raw: isize) {
+    let hwnd = HWND(hwnd_raw as *mut core::ffi::c_void);
+    unsafe {
+        let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        let new_style = style | (WS_EX_NOACTIVATE.0 as isize) | (WS_EX_TOOLWINDOW.0 as isize);
+        let _ = SetWindowLongPtrW(hwnd, GWL_EXSTYLE, new_style);
+    }
+}
+
+/// Shows a popup window WITHOUT activating or stealing focus from typing.
+pub fn show_window_no_activate(hwnd_raw: isize) {
+    let hwnd = HWND(hwnd_raw as *mut core::ffi::c_void);
+    unsafe {
+        let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    }
+}
+
+/// Hides a popup window cleanly.
+pub fn hide_window_no_activate(hwnd_raw: isize) {
+    let hwnd = HWND(hwnd_raw as *mut core::ffi::c_void);
+    unsafe {
+        let _ = ShowWindow(hwnd, SW_HIDE);
+    }
+}
+
+/// Suspends a background tab's renderer process to reclaim RAM (Chrome/Brave Memory Saver).
+pub fn suspend_webview(webview: &wry::WebView) {
+    let controller = webview.controller();
+    if let Ok(core) = unsafe { controller.CoreWebView2() } {
+        if let Ok(wv3) = core.cast::<ICoreWebView2_3>() {
+            let cb = TrySuspendCompletedHandler::create(Box::new(|_res, _ok| Ok(())));
+            let _ = unsafe { wv3.TrySuspend(&cb) };
+        }
+    }
+}
+
+/// Resumes a previously suspended tab when the user switches back to it.
+pub fn resume_webview(webview: &wry::WebView) {
+    let controller = webview.controller();
+    if let Ok(core) = unsafe { controller.CoreWebView2() } {
+        if let Ok(wv3) = core.cast::<ICoreWebView2_3>() {
+            let _ = unsafe { wv3.Resume() };
+        }
+    }
+}
+
+/// Clears WebView2 cookies, cache, and browsing data across the active profile.
+pub fn clear_webview_browsing_data(webview: &wry::WebView) {
+    let controller = webview.controller();
+    if let Ok(core) = unsafe { controller.CoreWebView2() } {
+        if let Ok(wv13) = core.cast::<ICoreWebView2_13>() {
+            if let Ok(profile) = unsafe { wv13.Profile() } {
+                if let Ok(p2) = profile.cast::<ICoreWebView2Profile2>() {
+                    let cb = ClearBrowsingDataCompletedHandler::create(Box::new(|res| {
+                        if res.is_ok() {
+                            info!("Cleared WebView2 browsing data (cookies/cache)");
+                        }
+                        Ok(())
+                    }));
+                    let _ = unsafe { p2.ClearBrowsingDataAll(&cb) };
+                }
+            }
+        }
     }
 }
 
@@ -64,13 +115,31 @@ fn take_pwstr(raw: PWSTR) -> String {
     }
 }
 
-/// Attaches the 3-arg `WebResourceRequested` interceptor, native tracking prevention,
-/// and optional unpacked MV3 extension to the content WebView2 instance.
-pub fn attach_webview2_shields(
+/// Discovers all unpacked MV3 extension folders (containing `manifest.json`)
+/// inside `%LOCALAPPDATA%\FeriBrowser\extensions\`.
+pub fn discover_extension_dirs(base_dir: &Path) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    let Ok(entries) = fs::read_dir(base_dir) else {
+        return dirs;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() && path.join("manifest.json").exists() {
+            dirs.push(path);
+        }
+    }
+    dirs.sort();
+    dirs
+}
+
+/// Enables native Tracking Prevention, hardens DevTools in release builds,
+/// denies unsolicited permission prompts, handles renderer crashes, and loads
+/// all unpacked MV3 extensions from `extensions_dir`.
+pub fn attach_webview2_extensions(
     webview: &wry::WebView,
-    state: Rc<RefCell<AppState>>,
+    tab_id: u64,
     proxy: tao::event_loop::EventLoopProxy<UserEvent>,
-    mv3_extension_dir: Option<&Path>,
+    extensions_dir: &Path,
 ) {
     let controller = webview.controller();
     let core = match unsafe { controller.CoreWebView2() } {
@@ -81,97 +150,47 @@ pub fn attach_webview2_shields(
         }
     };
 
-    // 1. Register filter covering ALL resource contexts AND cross-origin iframes/workers.
-    let filter_ok = if let Ok(wv22) = core.cast::<ICoreWebView2_22>() {
-        unsafe {
-            wv22.AddWebResourceRequestedFilterWithRequestSourceKinds(
-                w!("*"),
-                COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
-                COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL,
-            )
-            .is_ok()
-        }
-    } else {
-        false
-    };
-    if filter_ok {
-        info!("Attached 3-arg WebView2 filter (all contexts + cross-origin iframes/workers)");
-    } else {
-        let _ = unsafe {
-            core.AddWebResourceRequestedFilter(w!("*"), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)
-        };
-        info!("Attached fallback 2-arg WebView2 filter");
+    // #7: Disable DevTools in release builds so end-users aren't exposed to accidental injection.
+    #[cfg(not(debug_assertions))]
+    if let Ok(settings) = unsafe { core.Settings() } {
+        let _ = unsafe { settings.SetAreDevToolsEnabled(false) };
     }
 
-    // 2. Get environment to build CORS-safe blocked responses.
-    let env: Option<ICoreWebView2Environment> = core
-        .cast::<ICoreWebView2_2>()
-        .ok()
-        .and_then(|wv2| unsafe { wv2.Environment().ok() });
-
-    // 3. Intercept every resource request and run our pure-Rust `RequestPipeline`.
-    let handler = WebResourceRequestedEventHandler::create(Box::new(move |_sender, args| {
-        let Some(args) = args else {
-            return Ok(());
-        };
-        let Ok(req) = (unsafe { args.Request() }) else {
-            return Ok(());
-        };
-
-        let mut uri_raw = PWSTR::null();
-        if unsafe { req.Uri(&mut uri_raw) }.is_err() {
-            return Ok(());
-        }
-        let url = take_pwstr(uri_raw);
-
-        let mut ctx = COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL;
-        let _ = unsafe { args.ResourceContext(&mut ctx) };
-        let kind = map_resource_kind(ctx);
-
-        let (outcome, new_blocked) = {
-            let mut app = state.borrow_mut();
-            let before = app.pipeline.adblock.blocked_total();
-            let source_url = app.active_url();
-            let out = app.pipeline.on_resource_request(&url, 0, &source_url, kind);
-            let after = app.pipeline.adblock.blocked_total();
-            (out, after > before)
-        };
-
-        if let InterceptOutcome::Block {
-            status_code,
-            reason,
-            ..
-        } = outcome
-        {
-            if let Some(env_ref) = env.as_ref() {
-                let reason_h = HSTRING::from(reason);
-                let headers_h = w!(
-                    "Access-Control-Allow-Origin: *\r\nContent-Type: text/plain\r\nCache-Control: no-store"
-                );
-                if let Ok(resp) = unsafe {
-                    env_ref.CreateWebResourceResponse(
-                        None,
-                        i32::from(status_code),
-                        &reason_h,
-                        headers_h,
-                    )
-                } {
-                    let _ = unsafe { args.SetResponse(&resp) };
-                }
-            }
-            if new_blocked {
-                let _ = proxy.send_event(UserEvent::RefreshUi);
-            }
+    // #3: Default sensitive permission prompts (camera/mic/geo/notifications/clipboard) to DENY.
+    let perm_handler = PermissionRequestedEventHandler::create(Box::new(|_sender, args| {
+        if let Some(args) = args {
+            let _ = unsafe { args.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY) };
+            info!("Denied unsolicited site permission request");
         }
         Ok(())
     }));
+    let mut perm_token = 0i64;
+    let _ = unsafe { core.add_PermissionRequested(&perm_handler, &mut perm_token) };
 
-    let mut token = 0i64;
-    if let Err(err) = unsafe { core.add_WebResourceRequested(&handler, &mut token) } {
-        warn!("Failed to register WebResourceRequested handler: {err}");
-    }
+    // #12: Handle crashed/hung renderer processes gracefully instead of leaving a dead tab.
+    let crash_proxy = proxy.clone();
+    let crash_handler = ProcessFailedEventHandler::create(Box::new(move |_sender, _args| {
+        warn!(tab_id, "Renderer process failed; triggering recovery");
+        let _ = crash_proxy.send_event(UserEvent::ProcessCrashed { tab_id });
+        Ok(())
+    }));
+    let mut crash_token = 0i64;
+    let _ = unsafe { core.add_ProcessFailed(&crash_handler, &mut crash_token) };
 
-    // 4. Enable native WebView2 tracking prevention & optional unpacked MV3 extension.
+    // Fullscreen video support (e.g. YouTube fullscreen button).
+    let fs_proxy = proxy.clone();
+    let fs_handler =
+        ContainsFullScreenElementChangedEventHandler::create(Box::new(move |sender, _args| {
+            let mut is_fs = windows::core::BOOL::from(false);
+            if let Some(wv) = sender {
+                let _ = unsafe { wv.ContainsFullScreenElement(&mut is_fs) };
+            }
+            let _ = fs_proxy.send_event(UserEvent::SetFullscreen(is_fs.as_bool()));
+            Ok(())
+        }));
+    let mut fs_token = 0i64;
+    let _ = unsafe { core.add_ContainsFullScreenElementChanged(&fs_handler, &mut fs_token) };
+
     if let Ok(wv13) = core.cast::<ICoreWebView2_13>() {
         if let Ok(profile) = unsafe { wv13.Profile() } {
             if let Ok(p3) = profile.cast::<ICoreWebView2Profile3>() {
@@ -180,17 +199,33 @@ pub fn attach_webview2_shields(
                         COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_BALANCED,
                     )
                 };
-                info!("Enabled native WebView2 Tracking Prevention (Balanced)");
             }
-            if let Some(ext_dir) = mv3_extension_dir.filter(|p| p.exists()) {
-                if let Ok(p7) = profile.cast::<ICoreWebView2Profile7>() {
+            if let Ok(p7) = profile.cast::<ICoreWebView2Profile7>() {
+                for ext_dir in discover_extension_dirs(extensions_dir) {
                     let ext_str = HSTRING::from(ext_dir.to_string_lossy().as_ref());
+                    let folder_name = ext_dir
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    let cb_proxy = proxy.clone();
                     let cb = ProfileAddBrowserExtensionCompletedHandler::create(Box::new(
-                        |result, _ext| {
-                            if result.is_ok() {
-                                info!("Loaded native MV3 browser extension");
-                            } else {
-                                warn!("Failed to load MV3 browser extension: {result:?}");
+                        move |result, ext| {
+                            if let Err(err) = result {
+                                warn!(extension = %folder_name, "Failed to load MV3 extension: {err}");
+                                return Ok(());
+                            }
+                            let mut id = String::new();
+                            if let Some(ext) = ext {
+                                let mut id_raw = PWSTR::null();
+                                if unsafe { ext.Id(&mut id_raw) }.is_ok() {
+                                    id = take_pwstr(id_raw);
+                                }
+                            }
+                            info!(extension = %folder_name, id = %id, "Loaded native MV3 extension");
+                            if !id.is_empty()
+                                && folder_name.to_ascii_lowercase().contains("adguard")
+                            {
+                                let _ = cb_proxy.send_event(UserEvent::AdguardReady { id });
                             }
                             Ok(())
                         },

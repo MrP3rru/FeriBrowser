@@ -1,18 +1,19 @@
-//! Background auto-updater for filter lists (EasyList, EasyPrivacy, AdGuard, Polish Filters,
-//! CERT Polska phishing list) and optional GitHub Releases version check.
+//! Lightweight background updater for the local threat domain database,
+//! live search autocomplete, and GitHub Releases manifest checking.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use feri_adblock::AdblockEngine;
 use feri_security::PhishingBlocklist;
 use feri_updater::ReleaseManifest;
 use serde::Deserialize;
 use tracing::{info, warn};
 
 const SOURCES_JSON: &str = include_str!("../../../assets/filters/sources.json");
-const MAX_LIST_BYTES: u64 = 15 * 1024 * 1024; // 15 MB safety cap per list
+const MAX_LIST_BYTES: u64 = 15 * 1024 * 1024;
+const DEFAULT_UPDATE_MANIFEST_URL: &str =
+    "https://github.com/MrP3rru/FeriBrowser/releases/latest/download/latest.json";
 
 #[derive(Debug, Deserialize)]
 struct SourcesConfig {
@@ -22,19 +23,9 @@ struct SourcesConfig {
 #[derive(Debug, Deserialize)]
 struct FilterSource {
     id: String,
-    name: String,
     kind: String,
     url: String,
     enabled: bool,
-}
-
-#[derive(Debug)]
-pub struct UpdatedFilters {
-    /// Serialized FlatBuffers snapshot (`Send + Sync + 'static`).
-    pub adblock_snapshot: Vec<u8>,
-    pub phishing: PhishingBlocklist,
-    pub loaded_count: usize,
-    pub phishing_count: usize,
 }
 
 pub fn data_dir() -> PathBuf {
@@ -48,20 +39,15 @@ pub fn profile_db_path() -> PathBuf {
     data_dir().join("profile.sqlite")
 }
 
+pub fn extensions_dir() -> PathBuf {
+    data_dir().join("extensions")
+}
+
 fn cache_dir() -> PathBuf {
     data_dir().join("filters")
 }
 
-fn snapshot_path() -> PathBuf {
-    cache_dir().join("engine.snapshot")
-}
-
-/// Loads the previously compiled FlatBuffers snapshot for instant startup, if present.
-pub fn load_cached_snapshot() -> Option<Vec<u8>> {
-    fs::read(snapshot_path()).ok()
-}
-
-/// Loads cached CERT Polska phishing domains for instant startup protection.
+/// Loads cached phishing domains for instant startup protection.
 pub fn load_cached_phishing() -> Option<PhishingBlocklist> {
     let text = fs::read_to_string(cache_dir().join("cert-polska-phishing.txt")).ok()?;
     Some(PhishingBlocklist::from_domain_lines(&text))
@@ -78,88 +64,107 @@ fn write_atomic(path: &Path, contents: &str) -> std::io::Result<()> {
 
 fn fetch_text(url: &str) -> Option<String> {
     let agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(12)))
+        .timeout_global(Some(Duration::from_secs(10)))
         .build()
         .new_agent();
     let mut response = agent.get(url).call().ok()?;
-    let body = response
+    response
         .body_mut()
         .with_config()
         .limit(MAX_LIST_BYTES)
         .read_to_string()
-        .ok()?;
-    Some(body)
+        .ok()
 }
 
-/// Downloads enabled filter lists in the background, updates the local cache atomically,
-/// and compiles a fresh `AdblockEngine` + `PhishingBlocklist` off the UI thread.
-pub fn refresh_filters() -> Option<UpdatedFilters> {
+/// Updates only the lightweight local threat domain list (~40 ms parse, zero 29 MB snapshot).
+pub fn refresh_phishing_only() -> Option<PhishingBlocklist> {
     let cfg: SourcesConfig = serde_json::from_str(SOURCES_JSON).ok()?;
     let dir = cache_dir();
     let _ = fs::create_dir_all(&dir);
 
-    let mut adblock_texts = Vec::new();
-    let mut phishing_texts = Vec::new();
-    let mut loaded_count = 0usize;
-
-    for src in cfg.lists.into_iter().filter(|s| s.enabled) {
+    let mut texts = Vec::new();
+    for src in cfg
+        .lists
+        .into_iter()
+        .filter(|s| s.enabled && s.kind == "hosts_domains")
+    {
         let cached_path = dir.join(format!("{}.txt", src.id));
         let text = match fetch_text(&src.url) {
             Some(fresh) => {
                 if let Err(err) = write_atomic(&cached_path, &fresh) {
-                    warn!(list = %src.id, "failed to cache filter list: {err}");
+                    warn!(list = %src.id, "failed to cache threat list: {err}");
                 }
                 fresh
             }
             None => match fs::read_to_string(&cached_path) {
                 Ok(cached) => cached,
-                Err(_) => {
-                    warn!(list = %src.id, name = %src.name, "skipped unavailable filter list");
-                    continue;
-                }
+                Err(_) => continue,
             },
         };
-
-        loaded_count += 1;
-        match src.kind.as_str() {
-            "adblock" => adblock_texts.push(text),
-            "hosts_domains" => phishing_texts.push(text),
-            _ => {}
-        }
+        texts.push(text);
     }
 
-    if loaded_count == 0 {
+    if texts.is_empty() {
         return None;
     }
-
-    let adblock_refs: Vec<&str> = adblock_texts.iter().map(String::as_str).collect();
-    let adblock = AdblockEngine::from_filter_lists(&adblock_refs);
-    let adblock_snapshot = adblock.to_snapshot();
-    let snap_tmp = snapshot_path().with_extension("tmp");
-    if fs::write(&snap_tmp, &adblock_snapshot).is_ok() {
-        let _ = fs::rename(&snap_tmp, snapshot_path());
-    }
-    let combined_phishing = phishing_texts.join("\n");
-    let phishing = PhishingBlocklist::from_domain_lines(&combined_phishing);
-    let phishing_count = phishing.len();
-
+    let combined = texts.join("\n");
+    let phishing = PhishingBlocklist::from_domain_lines(&combined);
     info!(
-        loaded_count,
-        phishing_count,
-        snapshot_bytes = adblock_snapshot.len(),
-        "Background filter lists updated"
+        phishing_count = phishing.len(),
+        "Lightweight threat database updated"
     );
-
-    Some(UpdatedFilters {
-        adblock_snapshot,
-        phishing,
-        loaded_count,
-        phishing_count,
-    })
+    Some(phishing)
 }
 
-const DEFAULT_UPDATE_MANIFEST_URL: &str =
-    "https://github.com/MrP3rru/FeriBrowser/releases/latest/download/latest.json";
+/// Fetches live search autocomplete suggestions for the selected engine.
+pub fn fetch_search_suggestions(engine: &str, query: &str) -> Vec<String> {
+    let encoded: String = query
+        .bytes()
+        .flat_map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                vec![b as char]
+            }
+            b' ' => vec!['+'],
+            _ => format!("%{b:02X}").chars().collect(),
+        })
+        .collect();
+
+    let url = match engine {
+        "google" => {
+            format!("https://suggestqueries.google.com/complete/search?client=firefox&q={encoded}")
+        }
+        _ => format!("https://duckduckgo.com/ac/?q={encoded}&type=list"),
+    };
+
+    let agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(3)))
+        .build()
+        .new_agent();
+    let Ok(mut resp) = agent.get(&url).call() else {
+        return Vec::new();
+    };
+    let Ok(body) = resp
+        .body_mut()
+        .with_config()
+        .limit(64 * 1024)
+        .read_to_string()
+    else {
+        return Vec::new();
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&body) else {
+        return Vec::new();
+    };
+    value
+        .get(1)
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|item| item.as_str().map(str::to_string))
+                .take(5)
+                .collect()
+        })
+        .unwrap_or_default()
+}
 
 /// Checks GitHub Releases `latest.json` (uses `FERI_UPDATE_URL` override when set).
 pub fn check_app_update(current_version: &str) -> Option<String> {

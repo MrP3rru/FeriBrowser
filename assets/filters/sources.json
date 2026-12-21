@@ -26,7 +26,14 @@
       "id": "adguard-tracking",
       "name": "AdGuard Tracking Protection",
       "kind": "adblock",
-      "url": "https://filters.adtidy.org/extension/ublock/filters/3.txt",
+      "url": "https://filters.adtidy.org/extension/chromium/filters/3.txt",
+      "enabled": true
+    },
+    {
+      "id": "adguard-url-tracking",
+      "name": "AdGuard URL Tracking",
+      "kind": "adblock",
+      "url": "https://filters.adtidy.org/extension/chromium/filters/17.txt",
       "enabled": true
     },
     {

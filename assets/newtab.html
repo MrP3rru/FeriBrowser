@@ -150,12 +150,14 @@
 
   .tiles {
     width: 100%;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 10px;
   }
 
   .tile {
+    width: 168px;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -194,19 +196,26 @@
   <div class="wrap">
     <div class="brand">
       <div class="logo-badge">
-        <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+        <svg width="42" height="42" viewBox="0 0 38 38" fill="none">
           <defs>
-            <linearGradient id="feriGrad" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#00f2fe" />
-              <stop offset="1" stop-color="#6366f1" />
+            <linearGradient id="feriGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#00f2fe" />
+              <stop offset="58%" stop-color="#4facfe" />
+              <stop offset="100%" stop-color="#9d4edd" />
+            </linearGradient>
+            <linearGradient id="feriCore" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+              <stop offset="100%" stop-color="#00f2fe" stop-opacity="0.45" />
             </linearGradient>
           </defs>
-          <path d="M18 3L5 8.5V17.5C5 25.4 10.6 31.8 18 33.5C25.4 31.8 31 25.4 31 17.5V8.5L18 3Z" fill="url(#feriGrad)" fill-opacity="0.22" stroke="url(#feriGrad)" stroke-width="2" />
-          <path d="M14 25V12H24M14 18.5H21.5" stroke="#f8fafc" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="4" y="4" width="30" height="30" rx="9" stroke="url(#feriGrad)" stroke-width="2.2" fill="rgba(0, 242, 254, 0.10)" />
+          <circle cx="19" cy="19" r="7.5" stroke="url(#feriGrad)" stroke-width="2" fill="none" opacity="0.9" />
+          <circle cx="19" cy="19" r="3.8" fill="url(#feriCore)" />
+          <circle cx="19" cy="19" r="1.6" fill="#ffffff" />
         </svg>
       </div>
-      <h1>Feri Browser</h1>
-      <div class="sub">by MrPerru &middot; Rust + adblock-rust</div>
+      <h1>Feri<span style="background:linear-gradient(90deg,#00f2fe,#4facfe,#9d4edd);-webkit-background-clip:text;background-clip:text;color:transparent;">Browser</span></h1>
+      <div class="sub">by MrPerru</div>
     </div>
 
     <form class="island" id="search-form" autocomplete="off">
@@ -236,7 +245,7 @@
           <rect x="4" y="11" width="16" height="10" rx="2" />
           <path d="M8 11V7a4 4 0 0 1 8 0v4" />
         </svg>
-        <span>HTTPS-Only &middot; CERT PL</span>
+        <span>Połączenie szyfrowane &middot; Ochrona aktywna</span>
       </div>
     </div>
 
@@ -256,11 +265,13 @@
     } else if (!q.includes(" ") && q.includes(".")) {
       location.href = "https://" + q;
     } else {
-      location.href = "https://duckduckgo.com/?q=" + encodeURIComponent(q);
+      const base = window.__feriSearchBase || "https://duckduckgo.com/?q=";
+      location.href = base + encodeURIComponent(q);
     }
   });
 
   window.__feriSetNewTabData = function (data) {
+    if (data.search_base) window.__feriSearchBase = data.search_base;
     document.getElementById("stat-blocked").textContent = String(data.blocked_total || 0);
     const tiles = document.getElementById("tiles");
     tiles.innerHTML = "";

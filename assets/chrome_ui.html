@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';" />
 <title>Feri UI</title>
 <style>
   :root {
@@ -52,37 +53,44 @@
   .shell {
     display: flex;
     flex-direction: column;
-    padding: 6px 12px 6px;
-    gap: 5px;
+    padding: 7px 14px 8px;
+    gap: 7px;
     position: relative;
   }
 
-  /* Row 1: Brand + Tabs + Drag area + Colored rounded-square controls */
+  /* Row 1: FeriCore-style unified titlebar (Logo + Nav + Sep + Tabs + + + Drag + Controls) */
   .tabs-row {
     display: flex;
     align-items: center;
     gap: 7px;
-    height: 30px;
+    height: 40px;
     cursor: grab;
   }
   .tabs-row:active { cursor: grabbing; }
 
-  .brand-mark {
-    width: 22px;
-    height: 22px;
-    border-radius: 7px;
-    display: grid;
-    place-items: center;
-    background: linear-gradient(135deg, rgba(0, 242, 254, 0.22), rgba(99, 102, 241, 0.24));
-    border: 1px solid rgba(0, 242, 254, 0.45);
-    box-shadow: 0 0 12px rgba(0, 242, 254, 0.28), var(--inner-glow);
-    flex-shrink: 0;
+  .brand-logo {
+    display: flex;
+    align-items: center;
     cursor: pointer;
+    flex-shrink: 0;
+    padding-right: 2px;
+    transition: transform 0.18s var(--spring);
   }
-  body.incognito .brand-mark {
-    border-color: rgba(157, 78, 221, 0.65);
-    background: linear-gradient(135deg, rgba(157, 78, 221, 0.30), rgba(79, 172, 254, 0.22));
-    box-shadow: 0 0 12px rgba(157, 78, 221, 0.42), var(--inner-glow);
+  .brand-logo:hover { transform: scale(1.03); }
+
+  .top-nav-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+
+  .glass-sep {
+    width: 1px;
+    height: 22px;
+    background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.24), transparent);
+    margin: 0 3px;
+    flex-shrink: 0;
   }
 
   .tabs-list {
@@ -90,7 +98,7 @@
     align-items: center;
     gap: 5px;
     min-width: 0;
-    max-width: calc(100% - 170px);
+    max-width: 48%;
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -101,16 +109,16 @@
   .tab {
     display: flex;
     align-items: center;
-    gap: 7px;
-    height: 27px;
-    min-width: 108px;
-    max-width: 208px;
-    padding: 0 9px;
-    border-radius: 9px;
+    gap: 8px;
+    height: 32px;
+    min-width: 120px;
+    max-width: 230px;
+    padding: 0 11px;
+    border-radius: 10px;
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid transparent;
     color: var(--muted);
-    font-size: 12px;
+    font-size: 13px;
     cursor: pointer;
     transition: background 0.18s var(--fluid), border-color 0.18s var(--fluid), color 0.18s var(--fluid);
   }
@@ -122,6 +130,13 @@
     box-shadow: var(--inner-glow), 0 4px 14px rgba(0, 0, 0, 0.25);
   }
   .tab-title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .tab.tab-sliding {
+    position: relative;
+    z-index: 20;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), 0 0 16px rgba(0, 242, 254, 0.30);
+    border-color: var(--accent);
+    transition: none !important;
+  }
   .tab-close {
     width: 16px; height: 16px; border-radius: 5px; border: none;
     background: transparent; color: var(--muted); cursor: pointer;
@@ -138,10 +153,10 @@
     cursor: default;
   }
   .win-btn {
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.22);
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.24);
     color: #09101c;
     display: grid;
     place-items: center;
@@ -155,15 +170,35 @@
   .win-btn.max { background: var(--accent-emerald); box-shadow: 0 0 10px rgba(16, 185, 129, 0.30), var(--inner-glow); }
   .win-btn.close { background: var(--accent-ruby); color: #fff; box-shadow: 0 0 10px rgba(244, 63, 94, 0.35), var(--inner-glow); }
 
-  /* Row 2: Navigation + Liquid Glass Omnibox + Shields */
-  .nav-row { display: flex; align-items: center; gap: 6px; height: 34px; }
+  /* Row 2: Navigation + Liquid Glass Omnibox + Utility Cluster */
+  .nav-row { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 2px; }
+  .nav-group { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .nav-divider { width: 1px; height: 22px; background: rgba(255, 255, 255, 0.16); margin: 0 3px; flex-shrink: 0; }
+
+  .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 8px;
+  }
+  .setting-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 10px; border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.10);
+    font-size: 12px;
+  }
+  .setting-select {
+    background: rgba(14, 20, 36, 0.92); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 4px 8px; font-size: 11px; outline: none; cursor: pointer;
+  }
 
   .icon-btn {
-    width: 28px; height: 28px; border-radius: 9px;
+    width: 34px; height: 34px; border-radius: 10px;
     border: 1px solid transparent; background: transparent; color: var(--text);
     cursor: pointer; display: grid; place-items: center;
     transition: background 0.15s var(--fluid), border-color 0.15s var(--fluid), transform 0.14s var(--spring);
   }
+  .icon-btn svg { width: 17px; height: 17px; }
   .icon-btn:hover { background: var(--glass-strong); border-color: var(--border); }
   .icon-btn:active { transform: scale(0.92); }
   .icon-btn.bookmarked { color: #facc15; }
@@ -176,9 +211,9 @@
 
   .omnibox {
     position: relative;
-    flex: 1; display: flex; align-items: center; gap: 8px;
-    height: 32px; padding: 0 6px 0 11px; border-radius: 16px;
-    background: rgba(14, 20, 36, 0.82);
+    flex: 1; display: flex; align-items: center; gap: 9px;
+    height: 38px; padding: 0 6px 0 13px; border-radius: 19px;
+    background: rgba(14, 20, 36, 0.84);
     border: 1px solid var(--border);
     box-shadow: var(--inner-glow), 0 6px 20px rgba(0, 0, 0, 0.32);
     overflow: hidden;
@@ -206,92 +241,335 @@
 
   #url-input {
     flex: 1; border: none; outline: none; background: transparent;
-    color: var(--text); font-size: 13px; user-select: text;
+    color: var(--text); font-size: 14px; user-select: text;
   }
   #url-input::placeholder { color: var(--muted); }
 
   .shield-pill {
-    display: inline-flex; align-items: center; gap: 6px;
-    height: 32px; padding: 0 12px; border-radius: 16px;
+    display: inline-flex; align-items: center; gap: 7px;
+    height: 38px; padding: 0 14px; border-radius: 19px;
     border: 1px solid rgba(16, 185, 129, 0.55);
     background: rgba(16, 185, 129, 0.16); color: #a7f3d0;
-    font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
     box-shadow: var(--inner-glow);
-    transition: transform 0.15s var(--spring), background 0.16s ease, border-color 0.16s ease;
+    transition: transform 0.15s var(--spring), background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
   }
   .shield-pill:hover { transform: scale(1.03); background: rgba(16, 185, 129, 0.24); }
-  .shield-pill.off {
-    border-color: rgba(245, 158, 11, 0.55);
+  .shield-pill.state-ok {
+    border-color: rgba(16, 185, 129, 0.60);
+    background: rgba(16, 185, 129, 0.16); color: #a7f3d0;
+    animation: shieldGlowOk 2.8s ease-in-out infinite;
+  }
+  .shield-pill.state-updating {
+    border-color: rgba(0, 242, 254, 0.70);
+    background: rgba(0, 242, 254, 0.16); color: #a5f3fc;
+    animation: shieldGlowUpdate 1.1s ease-in-out infinite alternate;
+  }
+  .shield-pill.state-updating #shield-svg {
+    animation: shieldPulseScale 0.9s ease-in-out infinite alternate;
+  }
+  .shield-pill.state-off {
+    border-color: rgba(245, 158, 11, 0.60);
     background: rgba(245, 158, 11, 0.18); color: #fde68a;
   }
+  .shield-pill.state-error {
+    border-color: rgba(244, 63, 94, 0.70);
+    background: rgba(244, 63, 94, 0.20); color: #fecdd3;
+    animation: shieldGlowErr 1.4s ease-in-out infinite alternate;
+  }
+  @keyframes shieldGlowOk {
+    0%, 100% { box-shadow: var(--inner-glow), 0 0 8px rgba(16, 185, 129, 0.18); }
+    50% { box-shadow: var(--inner-glow), 0 0 18px rgba(16, 185, 129, 0.42); }
+  }
+  @keyframes shieldGlowUpdate {
+    0% { box-shadow: var(--inner-glow), 0 0 6px rgba(0, 242, 254, 0.22); }
+    100% { box-shadow: var(--inner-glow), 0 0 20px rgba(0, 242, 254, 0.55); }
+  }
+  @keyframes shieldGlowErr {
+    0% { box-shadow: var(--inner-glow), 0 0 6px rgba(244, 63, 94, 0.25); }
+    100% { box-shadow: var(--inner-glow), 0 0 20px rgba(244, 63, 94, 0.55); }
+  }
+  @keyframes shieldPulseScale {
+    0% { transform: scale(0.92); }
+    100% { transform: scale(1.12); }
+  }
 
-  /* Row 3: Auto-hiding Bookmarks bar */
+  .shield-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .stat-card {
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .stat-card .val { font-size: 16px; font-weight: 700; color: var(--text); }
+  .stat-card .lbl { font-size: 11px; color: var(--muted); }
+
+  /* Row 3: Auto-hiding Bookmarks bar (only shown when real bookmarks exist) */
   .bookmarks-bar {
-    display: none; align-items: center; gap: 5px; height: 24px;
-    overflow: hidden; font-size: 11px;
+    display: none; align-items: center; gap: 6px; height: 28px;
+    overflow: hidden; font-size: 12px;
   }
   .bookmarks-bar.visible { display: flex; }
   .bm-chip {
-    display: inline-flex; align-items: center; gap: 5px;
-    height: 22px; max-width: 170px; padding: 0 9px;
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 25px; max-width: 190px; padding: 0 10px;
     border-radius: 9999px; border: 1px solid transparent;
     background: rgba(255, 255, 255, 0.05); color: var(--muted);
     cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .bm-chip:hover { background: var(--glass-strong); color: var(--text); border-color: var(--border); }
-  .notice {
-    margin-left: auto; font-size: 11px; color: #7dd3fc;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px;
-  }
 
-  /* Overlay panels (Shields inspector + History + Suggestions) */
-  .overlay-panel {
-    margin-top: 3px;
-    border-radius: 14px;
-    border: 1px solid var(--border-hi);
-    background: rgba(12, 16, 28, 0.97);
-    box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65), var(--inner-glow);
-    padding: 10px 12px;
+  /* Full-screen frosted backdrop for Settings / Shield / History */
+  .modal-backdrop {
+    position: fixed;
+    inset: 94px 0 0 0;
+    z-index: 40;
     display: none;
-    max-height: 230px;
+    background:
+      radial-gradient(circle at 20% 20%, rgba(0, 242, 254, 0.14), transparent 48%),
+      radial-gradient(circle at 80% 75%, rgba(157, 78, 221, 0.14), transparent 48%),
+      rgba(6, 10, 20, 0.88);
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .modal-backdrop.visible {
+    display: flex;
+    animation: fadeIn 0.18s var(--fluid);
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  /* Right slide-in drawer: Feri Shield */
+  #shields-backdrop.visible { justify-content: flex-end; align-items: stretch; }
+  .drawer-left {
+    width: min(440px, 92vw);
+    height: 100%;
+    padding: 24px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    background: linear-gradient(180deg, rgba(16, 24, 42, 0.98), rgba(9, 13, 24, 0.99));
+    border-left: 1px solid var(--border-hi);
+    box-shadow: -24px 0 60px rgba(0, 0, 0, 0.65), var(--inner-glow);
     overflow-y: auto;
   }
+
+  /* Right slide-in drawer: History */
+  #history-backdrop.visible { justify-content: flex-end; align-items: stretch; }
+  .drawer-right {
+    width: min(460px, 92vw);
+    height: 100%;
+    padding: 24px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    background: linear-gradient(180deg, rgba(16, 24, 42, 0.96), rgba(9, 13, 24, 0.98));
+    border-left: 1px solid var(--border-hi);
+    box-shadow: -24px 0 60px rgba(0, 0, 0, 0.65), var(--inner-glow);
+    overflow-y: auto;
+    animation: slideFromRight 0.24s var(--fluid);
+  }
+  @keyframes slideFromRight {
+    from { transform: translateX(32px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+
+  /* Centered fullscreen modal: Settings */
+  #settings-backdrop.visible { justify-content: center; align-items: center; padding: 28px; }
+  .modal-card {
+    width: min(820px, 94vw);
+    max-height: 86vh;
+    padding: 28px 30px;
+    border-radius: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    background: linear-gradient(155deg, rgba(18, 26, 46, 0.98), rgba(10, 14, 26, 0.99));
+    border: 1px solid var(--border-hi);
+    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.72), var(--inner-glow);
+    overflow-y: auto;
+    animation: gentleReveal 0.16s ease-out;
+  }
+  @keyframes gentleReveal {
+    from { opacity: 0.72; }
+    to { opacity: 1; }
+  }
+
+  /* Full-width sleek omnibox suggestions strip (zero empty wings, single-line rows) */
+  .overlay-panel {
+    margin-top: 4px;
+    border-radius: 12px;
+    border: 1px solid rgba(0, 242, 254, 0.28);
+    background: rgba(12, 17, 30, 0.96);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), var(--inner-glow);
+    padding: 6px;
+    display: none;
+    overflow-y: auto;
+    width: 100%;
+    max-height: 220px;
+  }
   .overlay-panel.visible { display: block; }
+
   .panel-header {
-    display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 8px; font-size: 12px; font-weight: 600;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    font-size: 18px; font-weight: 700;
   }
-  .panel-actions { display: flex; gap: 6px; align-items: center; }
+  .panel-title { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .panel-sub { font-size: 12.5px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+  .drawer-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
   .toggle-btn {
-    padding: 4px 10px; border-radius: 9999px; font-size: 11px; font-weight: 600;
-    border: 1px solid var(--border); background: var(--glass); color: var(--text); cursor: pointer;
+    padding: 9px 14px; border-radius: 11px; font-size: 13px; font-weight: 600;
+    border: 1px solid var(--border); background: rgba(255, 255, 255, 0.07);
+    color: var(--text); cursor: pointer; white-space: nowrap;
+    transition: transform 0.14s var(--spring), background 0.15s ease, border-color 0.15s ease;
   }
-  .toggle-btn.on { border-color: rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.18); color: #a7f3d0; }
-  .toggle-btn.aggr { border-color: rgba(244, 63, 94, 0.55); background: rgba(244, 63, 94, 0.18); color: #fecdd3; }
+  .toggle-btn:hover { transform: translateY(-1px); background: rgba(255, 255, 255, 0.14); }
+  .toggle-btn.on { border-color: rgba(16, 185, 129, 0.65); background: rgba(16, 185, 129, 0.22); color: #a7f3d0; }
+  .toggle-btn.cyan { border-color: rgba(0, 242, 254, 0.55); background: rgba(0, 242, 254, 0.16); color: #a5f3fc; }
+  .toggle-btn.aggr { border-color: rgba(244, 63, 94, 0.60); background: rgba(244, 63, 94, 0.22); color: #fecdd3; }
+
+  .shield-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stat-card {
+    padding: 16px; border-radius: 16px;
+    display: flex; align-items: center; gap: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: var(--inner-glow);
+  }
+  .stat-card.wide { grid-column: span 2; }
+  .stat-card.emerald { background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(16, 185, 129, 0.06)); border-color: rgba(16, 185, 129, 0.45); }
+  .stat-card.cyan { background: linear-gradient(135deg, rgba(0, 242, 254, 0.22), rgba(79, 172, 254, 0.06)); border-color: rgba(0, 242, 254, 0.40); }
+  .stat-card.indigo { background: linear-gradient(135deg, rgba(129, 140, 248, 0.26), rgba(157, 78, 221, 0.08)); border-color: rgba(129, 140, 248, 0.45); }
+  .tile-icon {
+    width: 44px; height: 44px; border-radius: 13px; flex-shrink: 0;
+    display: grid; place-items: center;
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .stat-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .stat-card .val { font-size: 24px; font-weight: 800; color: var(--text); line-height: 1.05; }
+  .stat-card .lbl { font-size: 12px; color: rgba(226, 232, 240, 0.80); }
+
+  .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 14px;
+  }
+  .setting-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 18px 20px; border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: var(--inner-glow);
+    font-size: 14px; font-weight: 600;
+  }
+  .setting-meta { display: flex; flex-direction: column; gap: 3px; }
+  .setting-meta small { font-size: 12px; font-weight: 400; color: rgba(226, 232, 240, 0.72); }
+  .setting-row.emerald { background: linear-gradient(135deg, rgba(16, 185, 129, 0.20), rgba(16, 185, 129, 0.05)); border-color: rgba(16, 185, 129, 0.40); }
+  .setting-row.cyan { background: linear-gradient(135deg, rgba(0, 242, 254, 0.18), rgba(79, 172, 254, 0.05)); border-color: rgba(0, 242, 254, 0.38); }
+  .setting-row.indigo { background: linear-gradient(135deg, rgba(129, 140, 248, 0.22), rgba(157, 78, 221, 0.06)); border-color: rgba(129, 140, 248, 0.40); }
+  .setting-row.amber { background: linear-gradient(135deg, rgba(245, 158, 11, 0.20), rgba(245, 158, 11, 0.05)); border-color: rgba(245, 158, 11, 0.40); }
+  .setting-row.rose { background: linear-gradient(135deg, rgba(244, 63, 94, 0.20), rgba(244, 63, 94, 0.05)); border-color: rgba(244, 63, 94, 0.40); }
+  .setting-select {
+    background: rgba(10, 14, 24, 0.94); color: var(--text);
+    border: 1px solid var(--border-hi); border-radius: 10px;
+    padding: 8px 12px; font-size: 13px; outline: none; cursor: pointer;
+  }
+
+  .section-label { font-size: 12px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--muted); }
+  .tiles-grid { display: flex; flex-direction: column; gap: 8px; }
+  .list-tile {
+    display: flex; flex-direction: column; gap: 3px;
+    padding: 12px 14px; border-radius: 12px;
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    cursor: pointer; min-width: 0;
+    transition: transform 0.14s var(--spring), background 0.15s ease, border-color 0.15s ease;
+  }
+  .list-tile:hover { transform: translateX(-2px); background: rgba(255, 255, 255, 0.11); border-color: var(--accent); }
+  .list-tile .title { font-size: 13.5px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .list-tile .url { font-size: 11.5px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .list-item {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 5px 8px; border-radius: 8px; font-size: 12px; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 7px 12px; border-radius: 8px; font-size: 13px; cursor: pointer;
+    background: transparent; margin-bottom: 2px; min-width: 0;
   }
-  .list-item:hover { background: var(--glass-strong); }
-  .list-item .url { color: var(--muted); font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .list-item > span:first-child {
+    flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500;
+  }
+  .list-item:hover { background: rgba(0, 242, 254, 0.14); }
+  .list-item .url {
+    color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: 42%; flex-shrink: 0;
+  }
   .tag-blocked {
-    font-size: 10px; font-weight: 700; color: #fecdd3;
-    background: rgba(244, 63, 94, 0.22); border-radius: 5px; padding: 1px 6px; flex-shrink: 0;
+    font-size: 10.5px; font-weight: 700; color: #fecdd3;
+    background: rgba(244, 63, 94, 0.24); border-radius: 6px; padding: 2px 7px; flex-shrink: 0;
   }
-  .empty-hint { color: var(--muted); font-size: 11px; padding: 6px 2px; }
+  .empty-hint { color: var(--muted); font-size: 12.5px; padding: 8px 2px; }
 </style>
 </head>
 <body>
   <div class="shell">
     <div class="tabs-row" id="drag-area">
-      <div class="brand-mark" id="btn-home" title="Feri Browser — Nowa karta">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
-          <path d="M6 20V5H19M6 12.5H16" stroke="#00f2fe" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+      <!-- FeriCore-inspired SVG Brand Logo -->
+      <div class="brand-logo" id="btn-home" title="Strona startowa Feri Browser">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 162 38" width="144" height="34" fill="none">
+          <defs>
+            <linearGradient id="fc-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#00f2fe" />
+              <stop offset="58%" stop-color="#4facfe" />
+              <stop offset="100%" stop-color="#9d4edd" />
+            </linearGradient>
+            <linearGradient id="fc-core" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+              <stop offset="100%" stop-color="#00f2fe" stop-opacity="0.45" />
+            </linearGradient>
+          </defs>
+          <g transform="translate(3, 4)">
+            <rect x="1" y="1" width="28" height="28" rx="8" stroke="url(#fc-grad)" stroke-width="2" fill="rgba(0, 242, 254, 0.10)" />
+            <circle cx="15" cy="15" r="7" stroke="url(#fc-grad)" stroke-width="1.8" fill="none" opacity="0.88" />
+            <circle cx="15" cy="15" r="3.6" fill="url(#fc-core)" />
+            <circle cx="15" cy="15" r="1.5" fill="#ffffff" />
+          </g>
+          <text x="40" y="21" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="700" letter-spacing="-0.4px">
+            <tspan fill="#ffffff">Feri</tspan><tspan fill="url(#fc-grad)">Browser</tspan>
+          </text>
+          <text x="41" y="30" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="7.5" font-weight="500" letter-spacing="0.4px" fill="rgba(255, 255, 255, 0.34)">
+            by MrPerru
+          </text>
         </svg>
       </div>
+
+      <div class="top-nav-group">
+        <button class="icon-btn" id="btn-back" title="Wstecz (Alt+ArrowLeft)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+        </button>
+        <button class="icon-btn" id="btn-forward" title="Dalej (Alt+ArrowRight)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </button>
+        <button class="icon-btn" id="btn-reload" title="Odśwież (Ctrl+R)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <path d="M21 3v6h-6" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="glass-sep"></div>
+
       <div class="tabs-list" id="tabs-list"></div>
       <button class="icon-btn" id="btn-new-tab" title="Nowa karta (Ctrl+T)">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
           <path d="M12 5v14M5 12h14" />
         </svg>
       </button>
@@ -316,86 +594,226 @@
     </div>
 
     <div class="nav-row">
-      <button class="icon-btn" id="btn-back" title="Wstecz (Alt+ArrowLeft)">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M19 12H5M11 18l-6-6 6-6" />
-        </svg>
-      </button>
-      <button class="icon-btn" id="btn-forward" title="Dalej (Alt+ArrowRight)">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M5 12h14M13 6l6 6-6 6" />
-        </svg>
-      </button>
-      <button class="icon-btn" id="btn-reload" title="Odśwież (Ctrl+R)">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-          <path d="M21 3v6h-6" />
-        </svg>
-      </button>
-
       <form class="omnibox" id="omnibox-form" autocomplete="off">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="4" y="11" width="16" height="10" rx="2" />
           <path d="M8 11V7a4 4 0 0 1 8 0v4" />
         </svg>
         <input id="url-input" type="text" placeholder="Wpisz adres URL lub szukaj z Feri..." spellcheck="false" />
         <button type="button" class="icon-btn" id="btn-star" title="Dodaj / usuń zakładkę">
-          <svg id="star-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+          <svg id="star-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
             <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 16.9 6.6 19.8l1-6.1-4.4-4.3 6.1-.9L12 3Z" />
           </svg>
         </button>
         <div class="loading-line"></div>
       </form>
 
-      <button class="icon-btn" id="btn-history" title="Historia">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-          <path d="M3 3v5h5" />
-          <path d="M12 7v5l3 2" />
-        </svg>
-      </button>
+      <div class="nav-group">
+        <button class="icon-btn" id="btn-history" title="Historia">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+        </button>
 
-      <button class="icon-btn" id="btn-incognito" title="Przełącz tryb Incognito">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 11h18" />
-          <path d="M6 11 8.2 5.2A2 2 0 0 1 10.1 4h3.8a2 2 0 0 1 1.9 1.2L18 11" />
-          <circle cx="8" cy="16.5" r="2.8" />
-          <circle cx="16" cy="16.5" r="2.8" />
-          <path d="M10.8 16.5h2.4" />
-        </svg>
-      </button>
+        <button class="icon-btn" id="btn-incognito" title="Przełącz tryb Incognito">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 11h18" />
+            <path d="M6 11 8.2 5.2A2 2 0 0 1 10.1 4h3.8a2 2 0 0 1 1.9 1.2L18 11" />
+            <circle cx="8" cy="16.5" r="2.8" />
+            <circle cx="16" cy="16.5" r="2.8" />
+            <path d="M10.8 16.5h2.4" />
+          </svg>
+        </button>
 
-      <button class="shield-pill" id="btn-shields" title="Panel Feri Shields">
-        <svg id="shield-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Z" />
-        </svg>
-        <span id="shield-label">Shields ON &middot; 0</span>
-      </button>
+        <div class="glass-sep"></div>
+
+        <button class="shield-pill state-ok" id="btn-adguard" title="AdGuard — otwórz panel rozszerzenia">
+          <svg id="shield-svg" width="15" height="15" viewBox="0 0 24 24" fill="rgba(16,185,129,0.22)" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+          <span id="shield-label">AdGuard</span>
+        </button>
+
+        <button class="icon-btn" id="btn-settings" title="Ustawienia">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
+          </svg>
+        </button>
+      </div>
     </div>
 
     <div class="bookmarks-bar" id="bookmarks-bar"></div>
 
-    <div class="overlay-panel" id="shields-panel">
+    <div class="overlay-panel" id="suggestions-panel"></div>
+  </div>
+
+  <!-- Left slide-in drawer: Feri Shield -->
+  <div class="modal-backdrop" id="shields-backdrop">
+    <div class="drawer-left" id="shields-panel">
       <div class="panel-header">
-        <span id="shields-domain">Feri Shields</span>
-        <div class="panel-actions">
-          <button class="toggle-btn" id="btn-aggressive">Agresywny: OFF</button>
-          <button class="toggle-btn on" id="btn-domain-shield">Wyłącz Shields</button>
-          <button class="toggle-btn" id="btn-close-shields">Zamknij</button>
+        <div class="panel-title">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+          <div>
+            <div>Feri Shield</div>
+            <div class="panel-sub" id="shields-domain">Nowa karta</div>
+          </div>
+        </div>
+        <button class="toggle-btn" id="btn-close-shields">Zamknij</button>
+      </div>
+
+      <div class="shield-stats">
+        <div class="stat-card emerald wide">
+          <div class="tile-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Z" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+          </div>
+          <div class="stat-meta">
+            <span class="val" id="shield-stat-blocked">0</span>
+            <span class="lbl">Zablokowane reklamy i elementy śledzące</span>
+          </div>
+        </div>
+        <div class="stat-card cyan">
+          <div class="tile-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 6h16M4 12h16M4 18h10" />
+            </svg>
+          </div>
+          <div class="stat-meta">
+            <span class="val" id="shield-stat-lists">0</span>
+            <span class="lbl">Aktywne reguły</span>
+          </div>
+        </div>
+        <div class="stat-card indigo">
+          <div class="tile-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 8v4M12 16h.01" />
+            </svg>
+          </div>
+          <div class="stat-meta">
+            <span class="val" id="shield-stat-threats">0</span>
+            <span class="lbl">Baza zagrożeń</span>
+          </div>
         </div>
       </div>
+
+      <div class="drawer-actions">
+        <button class="toggle-btn on" id="btn-domain-shield">Wyłącz ochronę</button>
+        <button class="toggle-btn" id="btn-aggressive">Agresywny: OFF</button>
+      </div>
+      <button class="toggle-btn cyan" id="btn-shield-refresh">Odśwież ochronę teraz</button>
+
+      <div class="section-label">Ostatnio zablokowane</div>
       <div id="blocked-log"></div>
     </div>
+  </div>
 
-    <div class="overlay-panel" id="history-panel">
+  <!-- Right slide-in drawer: History -->
+  <div class="modal-backdrop" id="history-backdrop">
+    <div class="drawer-right" id="history-panel">
       <div class="panel-header">
-        <span>Ostatnia historia</span>
+        <span class="panel-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+          <span>Historia przeglądania</span>
+        </span>
         <button class="toggle-btn" id="btn-close-history">Zamknij</button>
       </div>
-      <div id="history-list"></div>
+      <div class="tiles-grid" id="history-list"></div>
     </div>
+  </div>
 
-    <div class="overlay-panel" id="suggestions-panel"></div>
+  <!-- Full-screen blurred modal: Settings -->
+  <div class="modal-backdrop" id="settings-backdrop">
+    <div class="modal-card" id="settings-panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1" />
+          </svg>
+          <div>
+            <div>Ustawienia Feri Browser</div>
+            <div class="panel-sub">Bezpieczeństwo, wyszukiwanie i aktualizacje</div>
+          </div>
+        </div>
+        <button class="toggle-btn" id="btn-close-settings">Zamknij</button>
+      </div>
+
+      <div class="settings-grid">
+        <div class="setting-row emerald">
+          <div class="setting-meta">
+            <span>Tryb HTTPS-Only</span>
+            <small>Blokuj nieszyfrowane strony HTTP</small>
+          </div>
+          <button class="toggle-btn on" id="btn-https-only">ON</button>
+        </div>
+        <div class="setting-row emerald">
+          <div class="setting-meta">
+            <span>Bezpieczne wyszukiwanie</span>
+            <small>Wymuszaj ścisłe filtrowanie wyników</small>
+          </div>
+          <button class="toggle-btn on" id="btn-safe-search">ON</button>
+        </div>
+        <div class="setting-row cyan">
+          <div class="setting-meta">
+            <span>Wyszukiwarka</span>
+            <small>Używana w pasku i nowej karcie</small>
+          </div>
+          <select class="setting-select" id="select-search">
+            <option value="duckduckgo">DuckDuckGo</option>
+            <option value="brave">Brave Search</option>
+            <option value="google">Google</option>
+          </select>
+        </div>
+        <div class="setting-row indigo">
+          <div class="setting-meta">
+            <span>Reguły ochrony</span>
+            <small>Pobierz świeże aktualizacje</small>
+          </div>
+          <button class="toggle-btn cyan" id="btn-refresh-filters">Aktualizuj</button>
+        </div>
+        <div class="setting-row amber">
+          <div class="setting-meta">
+            <span>Wersja aplikacji</span>
+            <small>Sprawdź nowe wydanie</small>
+          </div>
+          <button class="toggle-btn" id="btn-check-update">Sprawdź</button>
+        </div>
+        <div class="setting-row rose">
+          <div class="setting-meta">
+            <span>Historia przeglądania</span>
+            <small>Usuń zapisane odwiedziny</small>
+          </div>
+          <button class="toggle-btn aggr" id="btn-clear-history">Wyczyść</button>
+        </div>
+        <div class="setting-row emerald">
+          <div class="setting-meta">
+            <span>Przywracaj karty</span>
+            <small>Otwórz ostatnią sesję po starcie</small>
+          </div>
+          <button class="toggle-btn on" id="btn-restore-session">ON</button>
+        </div>
+        <div class="setting-row cyan">
+          <div class="setting-meta">
+            <span>Rozszerzenia</span>
+            <small id="extensions-count">Aktywne: 0</small>
+          </div>
+          <button class="toggle-btn cyan" id="btn-open-extensions">Folder</button>
+        </div>
+      </div>
+    </div>
   </div>
 
 <script>
@@ -417,28 +835,49 @@
   }
 
   function hasBookmarksBar() {
-    return currentState && ((currentState.bookmarks && currentState.bookmarks.length > 0) || !!currentState.notice);
+    return currentState && currentState.bookmarks && currentState.bookmarks.length > 0;
+  }
+
+  function isFullscreenModal(name) {
+    return name === "shields" || name === "history" || name === "settings";
   }
 
   function syncChromeHeight() {
-    send({
-      type: "set_chrome_mode",
-      overlay_open: activeOverlay !== null,
-      show_bookmarks: !!hasBookmarksBar(),
+    requestAnimationFrame(() => {
+      let exactHeight = 0;
+      if (isFullscreenModal(activeOverlay)) {
+        exactHeight = -1; // Full window height (blurred modal / side drawer)
+      } else if (activeOverlay === "suggestions") {
+        exactHeight = Math.ceil(document.querySelector(".shell").getBoundingClientRect().height) + 12;
+      }
+      send({
+        type: "set_chrome_mode",
+        overlay_open: activeOverlay !== null,
+        show_bookmarks: !!hasBookmarksBar(),
+        overlay_height: exactHeight,
+      });
     });
   }
 
   function setOverlay(name) {
     activeOverlay = name;
-    document.getElementById("shields-panel").classList.toggle("visible", name === "shields");
-    document.getElementById("history-panel").classList.toggle("visible", name === "history");
+    document.getElementById("shields-backdrop").classList.toggle("visible", name === "shields");
+    document.getElementById("history-backdrop").classList.toggle("visible", name === "history");
+    document.getElementById("settings-backdrop").classList.toggle("visible", name === "settings");
     document.getElementById("suggestions-panel").classList.toggle("visible", name === "suggestions");
     syncChromeHeight();
   }
 
+  // Click on blurred backdrop outside the drawer/card closes it.
+  ["shields-backdrop", "history-backdrop", "settings-backdrop"].forEach((id) => {
+    document.getElementById(id).addEventListener("mousedown", (e) => {
+      if (e.target.id === id) setOverlay(null);
+    });
+  });
+
   function startDragIfEmpty(e) {
     if (e.button !== 0) return;
-    if (e.target.closest("button") || e.target.closest(".tab") || e.target.closest(".brand-mark")) return;
+    if (e.target.closest("button") || e.target.closest(".tab") || e.target.closest(".brand-logo")) return;
     send({ type: "drag_window" });
   }
   document.getElementById("drag-area").addEventListener("mousedown", startDragIfEmpty);
@@ -450,7 +889,12 @@
   document.getElementById("btn-home").onclick = () => send({ type: "go_home" });
 
   window.addEventListener("keydown", (e) => {
-    if (e.ctrlKey && e.key.toLowerCase() === "t") { e.preventDefault(); send({ type: "new_tab" }); }
+    if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "t") { e.preventDefault(); send({ type: "reopen_closed_tab" }); }
+    else if (e.ctrlKey && e.key === "Tab") {
+      e.preventDefault();
+      send({ type: "cycle_tab", delta: e.shiftKey ? -1 : 1 });
+    }
+    else if (e.ctrlKey && e.key.toLowerCase() === "t") { e.preventDefault(); send({ type: "new_tab" }); }
     else if (e.ctrlKey && e.key.toLowerCase() === "w") {
       e.preventDefault();
       if (currentState) send({ type: "close_tab", id: currentState.active_tab_id });
@@ -465,6 +909,10 @@
     }
     else if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); send({ type: "back" }); }
     else if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); send({ type: "forward" }); }
+    else if (e.key === "F11") { e.preventDefault(); send({ type: "toggle_fullscreen" }); }
+    else if (e.ctrlKey && (e.key === "=" || e.key === "+")) { e.preventDefault(); send({ type: "zoom", delta: 0.1 }); }
+    else if (e.ctrlKey && e.key === "-") { e.preventDefault(); send({ type: "zoom", delta: -0.1 }); }
+    else if (e.ctrlKey && e.key === "0") { e.preventDefault(); send({ type: "zoom_reset" }); }
     else if (e.key === "Escape") { setOverlay(null); }
   });
 
@@ -474,10 +922,69 @@
 
     const list = document.getElementById("tabs-list");
     list.innerHTML = "";
-    state.tabs.forEach((tab) => {
+    state.tabs.forEach((tab, index) => {
       const el = document.createElement("div");
       el.className = "tab" + (tab.id === state.active_tab_id ? " active" : "");
-      el.onclick = () => { pulseLoading(); send({ type: "switch_tab", id: tab.id }); };
+      el.addEventListener("auxclick", (ev) => {
+        if (ev.button === 1) { ev.preventDefault(); send({ type: "close_tab", id: tab.id }); }
+      });
+
+      // Smooth Chrome/FeriCore horizontal in-place tab Drag & Drop
+      el.addEventListener("mousedown", (e) => {
+        if (e.button !== 0 || e.target.closest(".tab-close")) return;
+        e.stopPropagation();
+        const startX = e.clientX;
+        let hasDragged = false;
+        let targetIndex = index;
+        const allTabs = Array.from(list.querySelectorAll(".tab"));
+        const width = el.getBoundingClientRect().width + 5;
+        const centers = allTabs.map((t) => {
+          const r = t.getBoundingClientRect();
+          return r.left + r.width / 2;
+        });
+
+        const onMove = (mv) => {
+          const dx = mv.clientX - startX;
+          if (!hasDragged && Math.abs(dx) > 4) {
+            hasDragged = true;
+            el.classList.add("tab-sliding");
+          }
+          if (!hasDragged) return;
+          mv.preventDefault();
+          el.style.transform = `translateX(${dx}px) scale(1.02)`;
+          const curCenter = centers[index] + dx;
+          let nextIdx = index;
+          for (let i = 0; i < centers.length; i++) {
+            if (i === index) continue;
+            if (dx > 0 && i > index) {
+              if (curCenter > centers[i]) { nextIdx = Math.max(nextIdx, i); allTabs[i].style.transform = `translateX(-${width}px)`; }
+              else { allTabs[i].style.transform = ""; }
+            } else if (dx < 0 && i < index) {
+              if (curCenter < centers[i]) { nextIdx = Math.min(nextIdx, i); allTabs[i].style.transform = `translateX(${width}px)`; }
+              else { allTabs[i].style.transform = ""; }
+            } else {
+              allTabs[i].style.transform = "";
+            }
+          }
+          targetIndex = nextIdx;
+        };
+
+        const onUp = () => {
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+          el.classList.remove("tab-sliding");
+          allTabs.forEach((t) => { t.style.transform = ""; });
+          if (hasDragged && targetIndex !== index) {
+            send({ type: "reorder_tab", from_index: index, to_index: targetIndex });
+          } else if (!hasDragged) {
+            pulseLoading();
+            send({ type: "switch_tab", id: tab.id });
+          }
+        };
+
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
 
       const title = document.createElement("span");
       title.className = "tab-title";
@@ -495,8 +1002,23 @@
 
     const input = document.getElementById("url-input");
     if (document.activeElement !== input) {
-      input.value = state.active_url === "feri://newtab" ? "" : (state.active_url || "");
+      const u = state.active_url || "";
+      input.value = (u === "feri://newtab" || u.startsWith("data:")) ? "" : u;
     }
+
+    const httpsBtn = document.getElementById("btn-https-only");
+    httpsBtn.textContent = state.https_only ? "ON" : "OFF";
+    httpsBtn.classList.toggle("on", !!state.https_only);
+    const safeBtn = document.getElementById("btn-safe-search");
+    safeBtn.textContent = state.safe_search ? "ON" : "OFF";
+    safeBtn.classList.toggle("on", !!state.safe_search);
+    const rsBtn = document.getElementById("btn-restore-session");
+    rsBtn.textContent = state.restore_session ? "ON" : "OFF";
+    rsBtn.classList.toggle("on", !!state.restore_session);
+    document.getElementById("extensions-count").textContent =
+      `Aktywne: ${state.extensions_count || 0}`;
+    const searchSel = document.getElementById("select-search");
+    if (state.search_engine) searchSel.value = state.search_engine;
 
     const starBtn = document.getElementById("btn-star");
     const starSvg = document.getElementById("star-svg");
@@ -505,15 +1027,19 @@
 
     document.getElementById("btn-incognito").classList.toggle("incognito-on", !!state.incognito);
 
-    const shieldBtn = document.getElementById("btn-shields");
+    const shieldBtn = document.getElementById("btn-adguard");
     const shieldSvg = document.getElementById("shield-svg");
-    shieldBtn.classList.toggle("off", !state.shields_enabled);
-    shieldSvg.setAttribute("stroke", state.shields_enabled ? "#10b981" : "#f59e0b");
-    document.getElementById("shield-label").textContent = state.shields_enabled
-      ? `Shields ON · ${state.blocked_total}`
-      : "Shields OFF";
+    const agReady = !!state.adguard_ready;
+    shieldBtn.classList.remove("state-ok", "state-updating", "state-off", "state-error");
+    shieldBtn.classList.add(agReady ? "state-ok" : "state-updating");
+    shieldSvg.setAttribute("stroke", agReady ? "#10b981" : "#00f2fe");
+    document.getElementById("shield-label").textContent = agReady ? "AdGuard" : "Ładowanie...";
 
-    // Auto-hiding bookmarks bar
+    document.getElementById("shield-stat-blocked").textContent = String(state.blocked_total || 0);
+    document.getElementById("shield-stat-lists").textContent = String(state.loaded_lists || 0);
+    document.getElementById("shield-stat-threats").textContent = String(state.threat_domains || 0);
+
+    // Auto-hiding bookmarks bar (only real bookmarks — no floating status text)
     const bar = document.getElementById("bookmarks-bar");
     bar.innerHTML = "";
     const bms = state.bookmarks || [];
@@ -528,20 +1054,16 @@
       chip.onclick = () => { pulseLoading(); send({ type: "navigate", input: bm.url }); };
       bar.appendChild(chip);
     });
-    if (state.notice) {
-      const notice = document.createElement("span");
-      notice.className = "notice";
-      notice.textContent = state.notice;
-      bar.appendChild(notice);
-    }
-    bar.classList.toggle("visible", bms.length > 0 || !!state.notice);
+    bar.classList.toggle("visible", bms.length > 0);
     syncChromeHeight();
 
-    // Shields panel
-    document.getElementById("shields-domain").textContent =
-      `Feri Shields — ${state.active_domain || "nowa karta"}`;
+    // Shields drawer
+    const domLabel = !state.active_domain || state.active_domain === "newtab"
+      ? "Nowa karta"
+      : state.active_domain;
+    document.getElementById("shields-domain").textContent = domLabel;
     const domBtn = document.getElementById("btn-domain-shield");
-    domBtn.textContent = state.shields_enabled ? "Wyłącz Shields" : "Włącz Shields";
+    domBtn.textContent = state.shields_enabled ? "Wyłącz ochronę" : "Włącz ochronę";
     domBtn.classList.toggle("on", !!state.shields_enabled);
     const aggrBtn = document.getElementById("btn-aggressive");
     aggrBtn.textContent = state.aggressive_mode ? "Agresywny: ON" : "Agresywny: OFF";
@@ -583,8 +1105,9 @@
     } else {
       hist.forEach((h) => {
         const row = document.createElement("div");
-        row.className = "list-item";
+        row.className = "list-tile";
         const label = document.createElement("span");
+        label.className = "title";
         label.textContent = h.title || h.url;
         const urlSpan = document.createElement("span");
         urlSpan.className = "url";
@@ -601,14 +1124,19 @@
     }
   };
 
+  let activeSugIndex = -1;
+  let currentSugItems = [];
+
   window.__feriUpdateSuggestions = function (items) {
     const panel = document.getElementById("suggestions-panel");
     panel.innerHTML = "";
-    if (!items || items.length === 0) {
+    currentSugItems = items || [];
+    activeSugIndex = -1;
+    if (currentSugItems.length === 0) {
       if (activeOverlay === "suggestions") setOverlay(null);
       return;
     }
-    items.forEach((item) => {
+    currentSugItems.forEach((item) => {
       const row = document.createElement("div");
       row.className = "list-item";
       const label = document.createElement("span");
@@ -618,7 +1146,8 @@
       urlSpan.textContent = item.url;
       row.appendChild(label);
       row.appendChild(urlSpan);
-      row.onclick = () => {
+      row.onmousedown = (e) => {
+        e.preventDefault();
         setOverlay(null);
         pulseLoading();
         send({ type: "navigate", input: item.url });
@@ -629,13 +1158,23 @@
   };
 
   const urlInput = document.getElementById("url-input");
+  let suggestTimer = null;
   urlInput.addEventListener("input", () => {
+    clearTimeout(suggestTimer);
     const q = urlInput.value.trim();
-    if (q.length >= 2) send({ type: "search_suggestions", query: q });
-    else if (activeOverlay === "suggestions") setOverlay(null);
+    if (q.length < 2) {
+      send({ type: "search_suggestions", query: "__clear__" });
+      return;
+    }
+    suggestTimer = setTimeout(() => {
+      send({ type: "search_suggestions", query: q });
+    }, 140);
   });
   urlInput.addEventListener("blur", () => {
-    setTimeout(() => { if (activeOverlay === "suggestions") setOverlay(null); }, 180);
+    setTimeout(() => send({ type: "search_suggestions", query: "__clear__" }), 150);
+  });
+  urlInput.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") send({ type: "search_suggestions", query: "__clear__" });
   });
 
   document.getElementById("omnibox-form").addEventListener("submit", (e) => {
@@ -655,11 +1194,22 @@
   document.getElementById("btn-star").onclick = () => send({ type: "toggle_bookmark" });
   document.getElementById("btn-incognito").onclick = () => send({ type: "toggle_incognito" });
   document.getElementById("btn-history").onclick = () => setOverlay(activeOverlay === "history" ? null : "history");
-  document.getElementById("btn-shields").onclick = () => setOverlay(activeOverlay === "shields" ? null : "shields");
+  document.getElementById("btn-adguard").onclick = () => send({ type: "open_adguard_popup" });
+  document.getElementById("btn-settings").onclick = () => setOverlay(activeOverlay === "settings" ? null : "settings");
+  document.getElementById("btn-shield-refresh").onclick = () => send({ type: "refresh_filters" });
   document.getElementById("btn-domain-shield").onclick = () => send({ type: "toggle_shields" });
   document.getElementById("btn-aggressive").onclick = () => send({ type: "toggle_aggressive" });
+  document.getElementById("btn-https-only").onclick = () => send({ type: "toggle_https_only" });
+  document.getElementById("btn-safe-search").onclick = () => send({ type: "toggle_safe_search" });
+  document.getElementById("btn-restore-session").onclick = () => send({ type: "toggle_restore_session" });
+  document.getElementById("select-search").onchange = (e) => send({ type: "set_search_engine", engine: e.target.value });
+  document.getElementById("btn-refresh-filters").onclick = () => send({ type: "refresh_filters" });
+  document.getElementById("btn-check-update").onclick = () => send({ type: "check_update" });
+  document.getElementById("btn-clear-history").onclick = () => send({ type: "clear_history" });
+  document.getElementById("btn-open-extensions").onclick = () => send({ type: "open_extensions_folder" });
   document.getElementById("btn-close-shields").onclick = () => setOverlay(null);
   document.getElementById("btn-close-history").onclick = () => setOverlay(null);
+  document.getElementById("btn-close-settings").onclick = () => setOverlay(null);
 
   send({ type: "ui_ready" });
 </script>
