@@ -25,10 +25,12 @@ use updater::UpdatedFilters;
 use url::Url;
 use wry::{Rect, WebViewBuilder};
 
-const CHROME_BAR_COLLAPSED: f64 = 104.0;
-const CHROME_BAR_EXPANDED: f64 = 340.0;
-const HOME_URL: &str = "https://duckduckgo.com/";
+const CHROME_BAR_COMPACT: f64 = 78.0;
+const CHROME_BAR_WITH_BOOKMARKS: f64 = 106.0;
+const CHROME_BAR_EXPANDED: f64 = 342.0;
+const HOME_URL: &str = "feri://newtab";
 const CHROME_HTML: &str = include_str!("../../../assets/chrome_ui.html");
+const NEWTAB_HTML: &str = include_str!("../../../assets/newtab.html");
 const SHIELD_BRIDGE_JS: &str = include_str!("../../../assets/shield_bridge.js");
 
 #[derive(Debug, Clone, Serialize)]
@@ -64,10 +66,12 @@ struct UiState {
     active_domain: String,
     active_bookmarked: bool,
     shields_enabled: bool,
+    aggressive_mode: bool,
     blocked_total: u64,
     incognito: bool,
     bookmarks: Vec<BookmarkView>,
     recent_blocked: Vec<BlockedItemView>,
+    recent_history: Vec<SuggestionItem>,
     notice: Option<String>,
 }
 
@@ -75,18 +79,31 @@ struct UiState {
 #[serde(tag = "type", rename_all = "snake_case")]
 enum ChromeCommand {
     UiReady,
-    Navigate { input: String },
+    GoHome,
+    Navigate {
+        input: String,
+    },
     Back,
     Forward,
     Reload,
     NewTab,
-    SwitchTab { id: u64 },
-    CloseTab { id: u64 },
+    SwitchTab {
+        id: u64,
+    },
+    CloseTab {
+        id: u64,
+    },
     ToggleShields,
+    ToggleAggressive,
     ToggleBookmark,
     ToggleIncognito,
-    SearchSuggestions { query: String },
-    SetOverlayOpen { open: bool },
+    SearchSuggestions {
+        query: String,
+    },
+    SetChromeMode {
+        overlay_open: bool,
+        show_bookmarks: bool,
+    },
     DragWindow,
     Minimize,
     ToggleMaximize,
@@ -111,7 +128,9 @@ pub(crate) struct AppState {
     pub(crate) pipeline: RequestPipeline,
     storage: Storage,
     incognito: bool,
+    aggressive_mode: bool,
     overlay_open: bool,
+    show_bookmarks: bool,
     last_notice: Option<String>,
 }
 
@@ -150,8 +169,10 @@ impl AppState {
         }
         if let Ok(Some(rule)) = self.storage.get_shield_rule(domain) {
             self.pipeline.shields_enabled = rule.shields_enabled;
+            self.aggressive_mode = rule.aggressive_mode;
         } else {
             self.pipeline.shields_enabled = true;
+            self.aggressive_mode = false;
         }
     }
 
@@ -159,13 +180,25 @@ impl AppState {
         let active_url = self.active_url();
         let active_domain = domain_of(&active_url);
         let bookmarks_raw = self.storage.list_bookmarks().unwrap_or_default();
-        let active_bookmarked = bookmarks_raw.iter().any(|b| b.url == active_url);
+        let active_bookmarked =
+            active_url != HOME_URL && bookmarks_raw.iter().any(|b| b.url == active_url);
         let bookmarks = bookmarks_raw
             .into_iter()
             .take(12)
             .map(|b| BookmarkView {
                 title: b.title,
                 url: b.url,
+            })
+            .collect();
+
+        let recent_history = self
+            .storage
+            .search_history("", 20)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|h| SuggestionItem {
+                title: h.title,
+                url: h.url,
             })
             .collect();
 
@@ -190,10 +223,12 @@ impl AppState {
             active_domain,
             active_bookmarked,
             shields_enabled: self.pipeline.shields_enabled,
+            aggressive_mode: self.aggressive_mode,
             blocked_total: self.pipeline.adblock.blocked_total(),
             incognito: self.incognito,
             bookmarks,
             recent_blocked,
+            recent_history,
             notice: self.last_notice.take(),
         }
     }
@@ -213,11 +248,11 @@ fn normalize_omnibox_input(raw: &str) -> String {
     search.into()
 }
 
-fn chrome_height(overlay_open: bool) -> f64 {
-    if overlay_open {
-        CHROME_BAR_EXPANDED
+fn base_chrome_height(show_bookmarks: bool) -> f64 {
+    if show_bookmarks {
+        CHROME_BAR_WITH_BOOKMARKS
     } else {
-        CHROME_BAR_COLLAPSED
+        CHROME_BAR_COMPACT
     }
 }
 
@@ -226,17 +261,48 @@ fn apply_layout(
     chrome: &wry::WebView,
     content: &wry::WebView,
     overlay_open: bool,
+    show_bookmarks: bool,
 ) {
     let size = window.inner_size().to_logical::<f64>(window.scale_factor());
-    let top_h = chrome_height(overlay_open).min(size.height);
+    let base_h = base_chrome_height(show_bookmarks);
+    let top_h = if overlay_open {
+        CHROME_BAR_EXPANDED
+    } else {
+        base_h
+    }
+    .min(size.height);
     let _ = chrome.set_bounds(Rect {
         position: LogicalPosition::new(0.0, 0.0).into(),
         size: LogicalSize::new(size.width, top_h).into(),
     });
     let _ = content.set_bounds(Rect {
-        position: LogicalPosition::new(0.0, CHROME_BAR_COLLAPSED).into(),
-        size: LogicalSize::new(size.width, (size.height - CHROME_BAR_COLLAPSED).max(1.0)).into(),
+        position: LogicalPosition::new(0.0, base_h).into(),
+        size: LogicalSize::new(size.width, (size.height - base_h).max(1.0)).into(),
     });
+}
+
+fn load_tab_content(content: &wry::WebView, url: &str, state: &AppState) {
+    if url == HOME_URL {
+        let _ = content.load_html(NEWTAB_HTML);
+        let tiles: Vec<SuggestionItem> = state
+            .storage
+            .search_history("", 8)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|h| SuggestionItem {
+                title: h.title,
+                url: h.url,
+            })
+            .collect();
+        let payload = serde_json::json!({
+            "blocked_total": state.pipeline.adblock.blocked_total(),
+            "tiles": tiles,
+        });
+        let js = format!("setTimeout(() => window.__feriSetNewTabData && window.__feriSetNewTabData({payload}), 60);");
+        let _ = content.evaluate_script(&js);
+    } else {
+        let _ = content.load_url(url);
+    }
 }
 
 fn push_ui_state(chrome: &wry::WebView, state: &mut AppState) {
@@ -315,13 +381,13 @@ fn main() {
     let initial_size = window.inner_size().to_logical::<f64>(window.scale_factor());
     let chrome_rect = Rect {
         position: LogicalPosition::new(0.0, 0.0).into(),
-        size: LogicalSize::new(initial_size.width, CHROME_BAR_COLLAPSED).into(),
+        size: LogicalSize::new(initial_size.width, CHROME_BAR_COMPACT).into(),
     };
     let content_rect = Rect {
-        position: LogicalPosition::new(0.0, CHROME_BAR_COLLAPSED).into(),
+        position: LogicalPosition::new(0.0, CHROME_BAR_COMPACT).into(),
         size: LogicalSize::new(
             initial_size.width,
-            (initial_size.height - CHROME_BAR_COLLAPSED).max(1.0),
+            (initial_size.height - CHROME_BAR_COMPACT).max(1.0),
         )
         .into(),
     };
@@ -355,7 +421,9 @@ fn main() {
         pipeline,
         storage,
         incognito: false,
+        aggressive_mode: false,
         overlay_open: false,
+        show_bookmarks: false,
         last_notice: None,
     }));
 
@@ -377,7 +445,7 @@ fn main() {
 
     let content_webview = match WebViewBuilder::new()
         .with_bounds(content_rect)
-        .with_url(HOME_URL)
+        .with_html(NEWTAB_HTML)
         .with_initialization_script(SHIELD_BRIDGE_JS)
         .with_document_title_changed_handler(move |title| {
             let _ = title_proxy.send_event(UserEvent::ContentTitleChanged(title));
@@ -452,8 +520,17 @@ fn main() {
                 event: WindowEvent::Resized(_),
                 ..
             } => {
-                let overlay_open = state.borrow().overlay_open;
-                apply_layout(&window, &chrome_webview, &content_webview, overlay_open);
+                let (overlay_open, show_bookmarks) = {
+                    let app = state.borrow();
+                    (app.overlay_open, app.show_bookmarks)
+                };
+                apply_layout(
+                    &window,
+                    &chrome_webview,
+                    &content_webview,
+                    overlay_open,
+                    show_bookmarks,
+                );
             }
 
             Event::UserEvent(user_event) => {
@@ -487,7 +564,16 @@ fn main() {
                         }
                     }
                     UserEvent::Chrome(cmd) => match cmd {
-                        ChromeCommand::UiReady => {}
+                        ChromeCommand::UiReady => {
+                            load_tab_content(&content_webview, HOME_URL, &app);
+                        }
+                        ChromeCommand::GoHome => {
+                            if let Some(tab) = app.active_tab_mut() {
+                                tab.title = "Feri Start".to_string();
+                                tab.url = HOME_URL.to_string();
+                            }
+                            load_tab_content(&content_webview, HOME_URL, &app);
+                        }
                         ChromeCommand::DragWindow => {
                             let _ = window.drag_window();
                             return;
@@ -504,9 +590,19 @@ fn main() {
                             *control_flow = ControlFlow::Exit;
                             return;
                         }
-                        ChromeCommand::SetOverlayOpen { open } => {
-                            app.overlay_open = open;
-                            apply_layout(&window, &chrome_webview, &content_webview, open);
+                        ChromeCommand::SetChromeMode {
+                            overlay_open,
+                            show_bookmarks,
+                        } => {
+                            app.overlay_open = overlay_open;
+                            app.show_bookmarks = show_bookmarks;
+                            apply_layout(
+                                &window,
+                                &chrome_webview,
+                                &content_webview,
+                                overlay_open,
+                                show_bookmarks,
+                            );
                             return;
                         }
                         ChromeCommand::SearchSuggestions { query } => {
@@ -558,11 +654,11 @@ fn main() {
                             app.next_tab_id += 1;
                             app.tabs.push(TabState {
                                 id,
-                                title: "Nowa karta".to_string(),
+                                title: "Feri Start".to_string(),
                                 url: HOME_URL.to_string(),
                             });
                             app.active_tab_id = id;
-                            let _ = content_webview.load_url(HOME_URL);
+                            load_tab_content(&content_webview, HOME_URL, &app);
                         }
                         ChromeCommand::SwitchTab { id } => {
                             if let Some(tab) = app.tabs.iter().find(|t| t.id == id) {
@@ -570,7 +666,7 @@ fn main() {
                                 app.active_tab_id = id;
                                 let dom = domain_of(&url);
                                 app.sync_shields_for_domain(&dom);
-                                let _ = content_webview.load_url(&url);
+                                load_tab_content(&content_webview, &url, &app);
                             }
                         }
                         ChromeCommand::CloseTab { id } => {
@@ -583,7 +679,7 @@ fn main() {
                                         app.active_tab_id = next_id;
                                         let dom = domain_of(&url);
                                         app.sync_shields_for_domain(&dom);
-                                        let _ = content_webview.load_url(&url);
+                                        load_tab_content(&content_webview, &url, &app);
                                     }
                                 }
                             }
@@ -631,11 +727,29 @@ fn main() {
                                     domain: dom,
                                     shields_enabled: app.pipeline.shields_enabled,
                                     block_scripts: false,
-                                    aggressive_mode: false,
+                                    aggressive_mode: app.aggressive_mode,
                                     updated_at: unix_now(),
                                 });
                             }
                             let _ = content_webview.reload();
+                        }
+                        ChromeCommand::ToggleAggressive => {
+                            app.aggressive_mode = !app.aggressive_mode;
+                            let dom = domain_of(&app.active_url());
+                            if !dom.is_empty() {
+                                let _ = app.storage.set_shield_rule(&ShieldRule {
+                                    domain: dom,
+                                    shields_enabled: app.pipeline.shields_enabled,
+                                    block_scripts: app.aggressive_mode,
+                                    aggressive_mode: app.aggressive_mode,
+                                    updated_at: unix_now(),
+                                });
+                            }
+                            app.last_notice = Some(if app.aggressive_mode {
+                                "Tryb agresywny ON".to_string()
+                            } else {
+                                "Tryb agresywny OFF".to_string()
+                            });
                         }
                     },
                 }

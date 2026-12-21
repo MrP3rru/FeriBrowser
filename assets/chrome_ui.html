@@ -68,22 +68,21 @@
   .tabs-row:active { cursor: grabbing; }
 
   .brand-mark {
-    width: 20px;
-    height: 20px;
-    border-radius: 6px;
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
     display: grid;
     place-items: center;
-    background: linear-gradient(135deg, var(--accent), var(--accent-secondary));
-    color: #06101b;
-    font-size: 12px;
-    font-weight: 900;
-    box-shadow: 0 0 12px rgba(0, 242, 254, 0.35), var(--inner-glow);
+    background: linear-gradient(135deg, rgba(0, 242, 254, 0.22), rgba(99, 102, 241, 0.24));
+    border: 1px solid rgba(0, 242, 254, 0.45);
+    box-shadow: 0 0 12px rgba(0, 242, 254, 0.28), var(--inner-glow);
     flex-shrink: 0;
+    cursor: pointer;
   }
   body.incognito .brand-mark {
-    background: linear-gradient(135deg, var(--accent-purple), var(--accent-secondary));
-    color: #fff;
-    box-shadow: 0 0 12px rgba(157, 78, 221, 0.45), var(--inner-glow);
+    border-color: rgba(157, 78, 221, 0.65);
+    background: linear-gradient(135deg, rgba(157, 78, 221, 0.30), rgba(79, 172, 254, 0.22));
+    box-shadow: 0 0 12px rgba(157, 78, 221, 0.42), var(--inner-glow);
   }
 
   .tabs-list {
@@ -113,7 +112,7 @@
     color: var(--muted);
     font-size: 12px;
     cursor: pointer;
-    transition: background 0.18s var(--fluid), border-color 0.18s var(--fluid), color 0.18s var(--fluid), transform 0.16s var(--spring);
+    transition: background 0.18s var(--fluid), border-color 0.18s var(--fluid), color 0.18s var(--fluid);
   }
   .tab:hover { background: rgba(255, 255, 255, 0.09); color: var(--text); }
   .tab.active {
@@ -125,10 +124,10 @@
   .tab-title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .tab-close {
     width: 16px; height: 16px; border-radius: 5px; border: none;
-    background: transparent; color: var(--muted); font-size: 13px; cursor: pointer;
+    background: transparent; color: var(--muted); cursor: pointer;
     display: grid; place-items: center;
   }
-  .tab-close:hover { background: rgba(244, 63, 94, 0.28); color: #fff; }
+  .tab-close:hover { background: rgba(244, 63, 94, 0.30); color: #fff; }
 
   /* Small rounded-square colored window controls */
   .win-controls {
@@ -144,14 +143,11 @@
     border-radius: 6px;
     border: 1px solid rgba(255, 255, 255, 0.22);
     color: #09101c;
-    font-size: 12px;
-    font-weight: 800;
-    line-height: 1;
     display: grid;
     place-items: center;
     cursor: pointer;
     box-shadow: var(--inner-glow);
-    transition: transform 0.16s var(--spring), filter 0.14s ease, box-shadow 0.16s ease;
+    transition: transform 0.16s var(--spring), filter 0.14s ease;
   }
   .win-btn:hover { transform: scale(1.1); filter: brightness(1.08); }
   .win-btn:active { transform: scale(0.92); }
@@ -165,14 +161,14 @@
   .icon-btn {
     width: 28px; height: 28px; border-radius: 9px;
     border: 1px solid transparent; background: transparent; color: var(--text);
-    font-size: 14px; cursor: pointer; display: grid; place-items: center;
+    cursor: pointer; display: grid; place-items: center;
     transition: background 0.15s var(--fluid), border-color 0.15s var(--fluid), transform 0.14s var(--spring);
   }
   .icon-btn:hover { background: var(--glass-strong); border-color: var(--border); }
   .icon-btn:active { transform: scale(0.92); }
-  .icon-btn.bookmarked { color: #facc15; text-shadow: 0 0 10px rgba(250, 204, 21, 0.45); }
+  .icon-btn.bookmarked { color: #facc15; }
   .icon-btn.incognito-on {
-    color: #f3e8ff;
+    color: #e9d5ff;
     background: rgba(157, 78, 221, 0.30);
     border-color: rgba(157, 78, 221, 0.65);
     box-shadow: 0 0 12px rgba(157, 78, 221, 0.30);
@@ -180,8 +176,8 @@
 
   .omnibox {
     position: relative;
-    flex: 1; display: flex; align-items: center; gap: 7px;
-    height: 32px; padding: 0 11px; border-radius: 16px;
+    flex: 1; display: flex; align-items: center; gap: 8px;
+    height: 32px; padding: 0 6px 0 11px; border-radius: 16px;
     background: rgba(14, 20, 36, 0.82);
     border: 1px solid var(--border);
     box-shadow: var(--inner-glow), 0 6px 20px rgba(0, 0, 0, 0.32);
@@ -203,20 +199,11 @@
     left: 0; bottom: 0;
     height: 2px; width: 100%;
     background: linear-gradient(90deg, transparent, var(--accent-secondary), var(--accent), transparent);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s ease;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
   }
-  .omnibox.loading .loading-line {
-    opacity: 1;
-    animation: feriPulse 1.1s ease-in-out infinite alternate;
-  }
-  @keyframes feriPulse {
-    0% { opacity: 0.35; }
-    100% { opacity: 1; }
-  }
+  .omnibox.loading .loading-line { opacity: 1; animation: feriPulse 1.1s ease-in-out infinite alternate; }
+  @keyframes feriPulse { 0% { opacity: 0.35; } 100% { opacity: 1; } }
 
-  .lock { font-size: 11px; color: var(--accent-emerald); }
   #url-input {
     flex: 1; border: none; outline: none; background: transparent;
     color: var(--text); font-size: 13px; user-select: text;
@@ -237,24 +224,19 @@
     border-color: rgba(245, 158, 11, 0.55);
     background: rgba(245, 158, 11, 0.18); color: #fde68a;
   }
-  .status-dot {
-    width: 7px; height: 7px; border-radius: 50%;
-    background: var(--accent-emerald); box-shadow: 0 0 9px var(--accent-emerald);
-  }
-  .shield-pill.off .status-dot { background: var(--accent-sunset); box-shadow: 0 0 9px var(--accent-sunset); }
 
-  /* Row 3: Bookmarks bar */
+  /* Row 3: Auto-hiding Bookmarks bar */
   .bookmarks-bar {
-    display: flex; align-items: center; gap: 5px; height: 24px;
+    display: none; align-items: center; gap: 5px; height: 24px;
     overflow: hidden; font-size: 11px;
   }
+  .bookmarks-bar.visible { display: flex; }
   .bm-chip {
     display: inline-flex; align-items: center; gap: 5px;
     height: 22px; max-width: 170px; padding: 0 9px;
     border-radius: 9999px; border: 1px solid transparent;
     background: rgba(255, 255, 255, 0.05); color: var(--muted);
     cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
   }
   .bm-chip:hover { background: var(--glass-strong); color: var(--text); border-color: var(--border); }
   .notice {
@@ -262,16 +244,16 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px;
   }
 
-  /* Overlay panels (Suggestions & Shields inspector) */
+  /* Overlay panels (Shields inspector + History + Suggestions) */
   .overlay-panel {
     margin-top: 3px;
     border-radius: 14px;
     border: 1px solid var(--border-hi);
-    background: rgba(12, 16, 28, 0.96);
+    background: rgba(12, 16, 28, 0.97);
     box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65), var(--inner-glow);
     padding: 10px 12px;
     display: none;
-    max-height: 228px;
+    max-height: 230px;
     overflow-y: auto;
   }
   .overlay-panel.visible { display: block; }
@@ -279,12 +261,13 @@
     display: flex; align-items: center; justify-content: space-between;
     margin-bottom: 8px; font-size: 12px; font-weight: 600;
   }
-  .panel-actions { display: flex; gap: 8px; align-items: center; }
+  .panel-actions { display: flex; gap: 6px; align-items: center; }
   .toggle-btn {
     padding: 4px 10px; border-radius: 9999px; font-size: 11px; font-weight: 600;
     border: 1px solid var(--border); background: var(--glass); color: var(--text); cursor: pointer;
   }
   .toggle-btn.on { border-color: rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.18); color: #a7f3d0; }
+  .toggle-btn.aggr { border-color: rgba(244, 63, 94, 0.55); background: rgba(244, 63, 94, 0.18); color: #fecdd3; }
   .list-item {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
     padding: 5px 8px; border-radius: 8px; font-size: 12px; cursor: pointer;
@@ -301,47 +284,115 @@
 <body>
   <div class="shell">
     <div class="tabs-row" id="drag-area">
-      <div class="brand-mark" title="Feri Browser by MrPerru">F</div>
+      <div class="brand-mark" id="btn-home" title="Feri Browser — Nowa karta">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+          <path d="M6 20V5H19M6 12.5H16" stroke="#00f2fe" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </div>
       <div class="tabs-list" id="tabs-list"></div>
-      <button class="icon-btn" id="btn-new-tab" title="Nowa karta (Ctrl+T)">+</button>
+      <button class="icon-btn" id="btn-new-tab" title="Nowa karta (Ctrl+T)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </button>
       <div class="drag-spacer" id="drag-spacer"></div>
       <div class="win-controls">
-        <button class="win-btn min" id="btn-win-min" title="Minimalizuj">&minus;</button>
-        <button class="win-btn max" id="btn-win-max" title="Maksymalizuj">&#9633;</button>
-        <button class="win-btn close" id="btn-win-close" title="Zamknij">&times;</button>
+        <button class="win-btn min" id="btn-win-min" title="Minimalizuj">
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M2.5 6h7" />
+          </svg>
+        </button>
+        <button class="win-btn max" id="btn-win-max" title="Maksymalizuj">
+          <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1.2" />
+          </svg>
+        </button>
+        <button class="win-btn close" id="btn-win-close" title="Zamknij">
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M3 3l6 6M9 3l-6 6" />
+          </svg>
+        </button>
       </div>
     </div>
 
     <div class="nav-row">
-      <button class="icon-btn" id="btn-back" title="Wstecz (Alt+&#8592;)">&#8592;</button>
-      <button class="icon-btn" id="btn-forward" title="Dalej (Alt+&#8594;)">&#8594;</button>
-      <button class="icon-btn" id="btn-reload" title="Odśwież (Ctrl+R)">&#8635;</button>
+      <button class="icon-btn" id="btn-back" title="Wstecz (Alt+ArrowLeft)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 12H5M11 18l-6-6 6-6" />
+        </svg>
+      </button>
+      <button class="icon-btn" id="btn-forward" title="Dalej (Alt+ArrowRight)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12h14M13 6l6 6-6 6" />
+        </svg>
+      </button>
+      <button class="icon-btn" id="btn-reload" title="Odśwież (Ctrl+R)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+          <path d="M21 3v6h-6" />
+        </svg>
+      </button>
+
       <form class="omnibox" id="omnibox-form" autocomplete="off">
-        <span class="lock" id="lock-icon">&#128274;</span>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="11" width="16" height="10" rx="2" />
+          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </svg>
         <input id="url-input" type="text" placeholder="Wpisz adres URL lub szukaj z Feri..." spellcheck="false" />
-        <button type="button" class="icon-btn" id="btn-star" title="Dodaj / usuń zakładkę">&#9734;</button>
+        <button type="button" class="icon-btn" id="btn-star" title="Dodaj / usuń zakładkę">
+          <svg id="star-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+            <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 16.9 6.6 19.8l1-6.1-4.4-4.3 6.1-.9L12 3Z" />
+          </svg>
+        </button>
         <div class="loading-line"></div>
       </form>
-      <button class="icon-btn" id="btn-incognito" title="Przełącz tryb Incognito">&#128373;</button>
+
+      <button class="icon-btn" id="btn-history" title="Historia">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M12 7v5l3 2" />
+        </svg>
+      </button>
+
+      <button class="icon-btn" id="btn-incognito" title="Przełącz tryb Incognito">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 11h18" />
+          <path d="M6 11 8.2 5.2A2 2 0 0 1 10.1 4h3.8a2 2 0 0 1 1.9 1.2L18 11" />
+          <circle cx="8" cy="16.5" r="2.8" />
+          <circle cx="16" cy="16.5" r="2.8" />
+          <path d="M10.8 16.5h2.4" />
+        </svg>
+      </button>
+
       <button class="shield-pill" id="btn-shields" title="Panel Feri Shields">
-        <span class="status-dot"></span>
+        <svg id="shield-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Z" />
+        </svg>
         <span id="shield-label">Shields ON &middot; 0</span>
       </button>
     </div>
 
-    <div class="bookmarks-bar" id="bookmarks-bar">
-      <span class="notice" id="notice"></span>
-    </div>
+    <div class="bookmarks-bar" id="bookmarks-bar"></div>
 
     <div class="overlay-panel" id="shields-panel">
       <div class="panel-header">
         <span id="shields-domain">Feri Shields</span>
         <div class="panel-actions">
+          <button class="toggle-btn" id="btn-aggressive">Agresywny: OFF</button>
           <button class="toggle-btn on" id="btn-domain-shield">Wyłącz Shields</button>
-          <button class="toggle-btn" id="btn-close-panel">Zamknij</button>
+          <button class="toggle-btn" id="btn-close-shields">Zamknij</button>
         </div>
       </div>
       <div id="blocked-log"></div>
+    </div>
+
+    <div class="overlay-panel" id="history-panel">
+      <div class="panel-header">
+        <span>Ostatnia historia</span>
+        <button class="toggle-btn" id="btn-close-history">Zamknij</button>
+      </div>
+      <div id="history-list"></div>
     </div>
 
     <div class="overlay-panel" id="suggestions-panel"></div>
@@ -355,8 +406,7 @@
   }
 
   let currentState = null;
-  let shieldsOpen = false;
-  let suggestionsOpen = false;
+  let activeOverlay = null; // null | "shields" | "history" | "suggestions"
   let loadTimer = null;
 
   function pulseLoading() {
@@ -366,21 +416,29 @@
     loadTimer = setTimeout(() => box.classList.remove("loading"), 900);
   }
 
-  function syncOverlayHeight() {
-    send({ type: "set_overlay_open", open: shieldsOpen || suggestionsOpen });
+  function hasBookmarksBar() {
+    return currentState && ((currentState.bookmarks && currentState.bookmarks.length > 0) || !!currentState.notice);
   }
 
-  function closeOverlays() {
-    shieldsOpen = false;
-    suggestionsOpen = false;
-    document.getElementById("shields-panel").classList.remove("visible");
-    document.getElementById("suggestions-panel").classList.remove("visible");
-    syncOverlayHeight();
+  function syncChromeHeight() {
+    send({
+      type: "set_chrome_mode",
+      overlay_open: activeOverlay !== null,
+      show_bookmarks: !!hasBookmarksBar(),
+    });
+  }
+
+  function setOverlay(name) {
+    activeOverlay = name;
+    document.getElementById("shields-panel").classList.toggle("visible", name === "shields");
+    document.getElementById("history-panel").classList.toggle("visible", name === "history");
+    document.getElementById("suggestions-panel").classList.toggle("visible", name === "suggestions");
+    syncChromeHeight();
   }
 
   function startDragIfEmpty(e) {
     if (e.button !== 0) return;
-    if (e.target.closest("button") || e.target.closest(".tab")) return;
+    if (e.target.closest("button") || e.target.closest(".tab") || e.target.closest(".brand-mark")) return;
     send({ type: "drag_window" });
   }
   document.getElementById("drag-area").addEventListener("mousedown", startDragIfEmpty);
@@ -389,6 +447,7 @@
   document.getElementById("btn-win-min").onclick = () => send({ type: "minimize" });
   document.getElementById("btn-win-max").onclick = () => send({ type: "toggle_maximize" });
   document.getElementById("btn-win-close").onclick = () => send({ type: "close_window" });
+  document.getElementById("btn-home").onclick = () => send({ type: "go_home" });
 
   window.addEventListener("keydown", (e) => {
     if (e.ctrlKey && e.key.toLowerCase() === "t") { e.preventDefault(); send({ type: "new_tab" }); }
@@ -406,7 +465,7 @@
     }
     else if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); send({ type: "back" }); }
     else if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); send({ type: "forward" }); }
-    else if (e.key === "Escape") { closeOverlays(); }
+    else if (e.key === "Escape") { setOverlay(null); }
   });
 
   window.__feriUpdateState = function (state) {
@@ -422,11 +481,11 @@
 
       const title = document.createElement("span");
       title.className = "tab-title";
-      title.textContent = tab.title || tab.url || "Nowa karta";
+      title.textContent = tab.title || "Nowa karta";
 
       const close = document.createElement("button");
       close.className = "tab-close";
-      close.textContent = "×";
+      close.innerHTML = '<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l6 6M9 3l-6 6"/></svg>';
       close.onclick = (ev) => { ev.stopPropagation(); send({ type: "close_tab", id: tab.id }); };
 
       el.appendChild(title);
@@ -435,25 +494,36 @@
     });
 
     const input = document.getElementById("url-input");
-    if (document.activeElement !== input) input.value = state.active_url || "";
+    if (document.activeElement !== input) {
+      input.value = state.active_url === "feri://newtab" ? "" : (state.active_url || "");
+    }
+
     const starBtn = document.getElementById("btn-star");
-    starBtn.textContent = state.active_bookmarked ? "★" : "☆";
+    const starSvg = document.getElementById("star-svg");
     starBtn.classList.toggle("bookmarked", !!state.active_bookmarked);
+    starSvg.setAttribute("fill", state.active_bookmarked ? "#facc15" : "none");
 
     document.getElementById("btn-incognito").classList.toggle("incognito-on", !!state.incognito);
 
     const shieldBtn = document.getElementById("btn-shields");
+    const shieldSvg = document.getElementById("shield-svg");
     shieldBtn.classList.toggle("off", !state.shields_enabled);
+    shieldSvg.setAttribute("stroke", state.shields_enabled ? "#10b981" : "#f59e0b");
     document.getElementById("shield-label").textContent = state.shields_enabled
       ? `Shields ON · ${state.blocked_total}`
       : "Shields OFF";
 
+    // Auto-hiding bookmarks bar
     const bar = document.getElementById("bookmarks-bar");
     bar.innerHTML = "";
-    (state.bookmarks || []).forEach((bm) => {
+    const bms = state.bookmarks || [];
+    bms.forEach((bm) => {
       const chip = document.createElement("button");
       chip.className = "bm-chip";
-      chip.textContent = "★ " + (bm.title || bm.url);
+      chip.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="#facc15" stroke="#facc15" stroke-width="1.5"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 16.9 6.6 19.8l1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg>';
+      const span = document.createElement("span");
+      span.textContent = bm.title || bm.url;
+      chip.appendChild(span);
       chip.title = bm.url;
       chip.onclick = () => { pulseLoading(); send({ type: "navigate", input: bm.url }); };
       bar.appendChild(chip);
@@ -464,12 +534,18 @@
       notice.textContent = state.notice;
       bar.appendChild(notice);
     }
+    bar.classList.toggle("visible", bms.length > 0 || !!state.notice);
+    syncChromeHeight();
 
+    // Shields panel
     document.getElementById("shields-domain").textContent =
-      `Feri Shields — ${state.active_domain || "brak domeny"}`;
+      `Feri Shields — ${state.active_domain || "nowa karta"}`;
     const domBtn = document.getElementById("btn-domain-shield");
     domBtn.textContent = state.shields_enabled ? "Wyłącz Shields" : "Włącz Shields";
     domBtn.classList.toggle("on", !!state.shields_enabled);
+    const aggrBtn = document.getElementById("btn-aggressive");
+    aggrBtn.textContent = state.aggressive_mode ? "Agresywny: ON" : "Agresywny: OFF";
+    aggrBtn.classList.toggle("aggr", !!state.aggressive_mode);
 
     const logDiv = document.getElementById("blocked-log");
     logDiv.innerHTML = "";
@@ -494,15 +570,42 @@
         logDiv.appendChild(row);
       });
     }
+
+    // History panel
+    const histDiv = document.getElementById("history-list");
+    histDiv.innerHTML = "";
+    const hist = state.recent_history || [];
+    if (hist.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty-hint";
+      empty.textContent = "Historia jest pusta.";
+      histDiv.appendChild(empty);
+    } else {
+      hist.forEach((h) => {
+        const row = document.createElement("div");
+        row.className = "list-item";
+        const label = document.createElement("span");
+        label.textContent = h.title || h.url;
+        const urlSpan = document.createElement("span");
+        urlSpan.className = "url";
+        urlSpan.textContent = h.url;
+        row.appendChild(label);
+        row.appendChild(urlSpan);
+        row.onclick = () => {
+          setOverlay(null);
+          pulseLoading();
+          send({ type: "navigate", input: h.url });
+        };
+        histDiv.appendChild(row);
+      });
+    }
   };
 
   window.__feriUpdateSuggestions = function (items) {
     const panel = document.getElementById("suggestions-panel");
     panel.innerHTML = "";
     if (!items || items.length === 0) {
-      suggestionsOpen = false;
-      panel.classList.remove("visible");
-      syncOverlayHeight();
+      if (activeOverlay === "suggestions") setOverlay(null);
       return;
     }
     items.forEach((item) => {
@@ -516,33 +619,23 @@
       row.appendChild(label);
       row.appendChild(urlSpan);
       row.onclick = () => {
-        closeOverlays();
+        setOverlay(null);
         pulseLoading();
         send({ type: "navigate", input: item.url });
       };
       panel.appendChild(row);
     });
-    shieldsOpen = false;
-    document.getElementById("shields-panel").classList.remove("visible");
-    suggestionsOpen = true;
-    panel.classList.add("visible");
-    syncOverlayHeight();
+    setOverlay("suggestions");
   };
 
   const urlInput = document.getElementById("url-input");
   urlInput.addEventListener("input", () => {
     const q = urlInput.value.trim();
     if (q.length >= 2) send({ type: "search_suggestions", query: q });
-    else window.__feriUpdateSuggestions([]);
+    else if (activeOverlay === "suggestions") setOverlay(null);
   });
   urlInput.addEventListener("blur", () => {
-    setTimeout(() => {
-      if (suggestionsOpen) {
-        suggestionsOpen = false;
-        document.getElementById("suggestions-panel").classList.remove("visible");
-        syncOverlayHeight();
-      }
-    }, 180);
+    setTimeout(() => { if (activeOverlay === "suggestions") setOverlay(null); }, 180);
   });
 
   document.getElementById("omnibox-form").addEventListener("submit", (e) => {
@@ -550,7 +643,7 @@
     const val = urlInput.value.trim();
     if (!val) return;
     urlInput.blur();
-    closeOverlays();
+    setOverlay(null);
     pulseLoading();
     send({ type: "navigate", input: val });
   });
@@ -561,15 +654,12 @@
   document.getElementById("btn-new-tab").onclick = () => { pulseLoading(); send({ type: "new_tab" }); };
   document.getElementById("btn-star").onclick = () => send({ type: "toggle_bookmark" });
   document.getElementById("btn-incognito").onclick = () => send({ type: "toggle_incognito" });
-  document.getElementById("btn-shields").onclick = () => {
-    suggestionsOpen = false;
-    document.getElementById("suggestions-panel").classList.remove("visible");
-    shieldsOpen = !shieldsOpen;
-    document.getElementById("shields-panel").classList.toggle("visible", shieldsOpen);
-    syncOverlayHeight();
-  };
+  document.getElementById("btn-history").onclick = () => setOverlay(activeOverlay === "history" ? null : "history");
+  document.getElementById("btn-shields").onclick = () => setOverlay(activeOverlay === "shields" ? null : "shields");
   document.getElementById("btn-domain-shield").onclick = () => send({ type: "toggle_shields" });
-  document.getElementById("btn-close-panel").onclick = closeOverlays;
+  document.getElementById("btn-aggressive").onclick = () => send({ type: "toggle_aggressive" });
+  document.getElementById("btn-close-shields").onclick = () => setOverlay(null);
+  document.getElementById("btn-close-history").onclick = () => setOverlay(null);
 
   send({ type: "ui_ready" });
 </script>
