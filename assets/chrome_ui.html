@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: http: data:;" />
 <title>Feri UI</title>
 <style>
   :root {
@@ -33,6 +33,7 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
+    scroll-behavior: smooth;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
     color: var(--text);
@@ -128,6 +129,13 @@
     border-color: var(--border-hi);
     color: var(--text);
     box-shadow: var(--inner-glow), 0 4px 14px rgba(0, 0, 0, 0.25);
+  }
+  .tab-favicon {
+    width: 15px;
+    height: 15px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    object-fit: contain;
   }
   .tab-title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .tab.tab-sliding {
@@ -360,8 +368,8 @@
     overflow-y: auto;
   }
 
-  /* Right slide-in drawer: History */
-  #history-backdrop.visible { justify-content: flex-end; align-items: stretch; }
+  /* Right slide-in drawer: History / Downloads */
+  #history-backdrop.visible, #downloads-backdrop.visible { justify-content: flex-end; align-items: stretch; }
   .drawer-right {
     width: min(460px, 92vw);
     height: 100%;
@@ -511,6 +519,31 @@
     font-size: 10.5px; font-weight: 700; color: #fecdd3;
     background: rgba(244, 63, 94, 0.24); border-radius: 6px; padding: 2px 7px; flex-shrink: 0;
   }
+  .dl-badge {
+    font-size: 10.5px; font-weight: 700; border-radius: 6px; padding: 2px 7px; flex-shrink: 0;
+  }
+  .dl-badge.downloading { color: #a5f3fc; background: rgba(0, 242, 254, 0.20); }
+  .dl-badge.done { color: #a7f3d0; background: rgba(16, 185, 129, 0.22); }
+  .dl-badge.error { color: #fecdd3; background: rgba(244, 63, 94, 0.24); }
+  .find-bar {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 12px;
+    background: rgba(12, 17, 30, 0.96);
+    border: 1px solid rgba(0, 242, 254, 0.34);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), var(--inner-glow);
+    margin-top: 4px;
+    width: min(380px, 100%);
+    align-self: flex-end;
+  }
+  .find-bar.visible { display: flex; }
+  #find-input {
+    flex: 1; border: none; outline: none; background: transparent;
+    color: var(--text); font-size: 13px; user-select: text; min-width: 0;
+  }
+  #find-input::placeholder { color: var(--muted); }
   .empty-hint { color: var(--muted); font-size: 12.5px; padding: 8px 2px; }
 </style>
 </head>
@@ -609,6 +642,21 @@
       </form>
 
       <div class="nav-group">
+        <button class="icon-btn" id="btn-find" title="Szukaj na stronie (Ctrl+F)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+        </button>
+
+        <button class="icon-btn" id="btn-downloads" title="Pobrane pliki">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12" />
+            <path d="m7 10 5 5 5-5" />
+            <path d="M5 20h14" />
+          </svg>
+        </button>
+
         <button class="icon-btn" id="btn-history" title="Historia">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
@@ -617,7 +665,7 @@
           </svg>
         </button>
 
-        <button class="icon-btn" id="btn-incognito" title="Przełącz tryb Incognito">
+        <button class="icon-btn" id="btn-incognito" title="Otwórz nowe okno Incognito">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 11h18" />
             <path d="M6 11 8.2 5.2A2 2 0 0 1 10.1 4h3.8a2 2 0 0 1 1.9 1.2L18 11" />
@@ -646,6 +694,23 @@
     </div>
 
     <div class="bookmarks-bar" id="bookmarks-bar"></div>
+
+    <div class="find-bar" id="find-bar">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+      <input id="find-input" type="text" placeholder="Szukaj na stronie..." spellcheck="false" />
+      <button type="button" class="icon-btn" id="btn-find-prev" title="Poprzednie (Shift+Enter)" style="width:26px;height:26px">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btn-find-next" title="Następne (Enter)" style="width:26px;height:26px">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btn-find-close" title="Zamknij (Esc)" style="width:26px;height:26px">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
 
     <div class="overlay-panel" id="suggestions-panel"></div>
   </div>
@@ -713,6 +778,27 @@
 
       <div class="section-label">Ostatnio zablokowane</div>
       <div id="blocked-log"></div>
+    </div>
+  </div>
+
+  <!-- Right slide-in drawer: Downloads -->
+  <div class="modal-backdrop" id="downloads-backdrop">
+    <div class="drawer-right" id="downloads-panel">
+      <div class="panel-header">
+        <span class="panel-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12" />
+            <path d="m7 10 5 5 5-5" />
+            <path d="M5 20h14" />
+          </svg>
+          <span>Pobrane pliki</span>
+        </span>
+        <div style="display:flex;gap:8px">
+          <button class="toggle-btn cyan" id="btn-open-downloads-folder">Otwórz folder</button>
+          <button class="toggle-btn" id="btn-close-downloads">Zamknij</button>
+        </div>
+      </div>
+      <div class="tiles-grid" id="downloads-list"></div>
     </div>
   </div>
 
@@ -839,7 +925,7 @@
   }
 
   function isFullscreenModal(name) {
-    return name === "shields" || name === "history" || name === "settings";
+    return name === "shields" || name === "history" || name === "downloads" || name === "settings";
   }
 
   function syncChromeHeight() {
@@ -847,7 +933,7 @@
       let exactHeight = 0;
       if (isFullscreenModal(activeOverlay)) {
         exactHeight = -1; // Full window height (blurred modal / side drawer)
-      } else if (activeOverlay === "suggestions") {
+      } else if (activeOverlay === "suggestions" || activeOverlay === "find") {
         exactHeight = Math.ceil(document.querySelector(".shell").getBoundingClientRect().height) + 12;
       }
       send({
@@ -863,13 +949,21 @@
     activeOverlay = name;
     document.getElementById("shields-backdrop").classList.toggle("visible", name === "shields");
     document.getElementById("history-backdrop").classList.toggle("visible", name === "history");
+    document.getElementById("downloads-backdrop").classList.toggle("visible", name === "downloads");
     document.getElementById("settings-backdrop").classList.toggle("visible", name === "settings");
     document.getElementById("suggestions-panel").classList.toggle("visible", name === "suggestions");
+    document.getElementById("find-bar").classList.toggle("visible", name === "find");
+    if (name === "find") {
+      setTimeout(() => {
+        const fi = document.getElementById("find-input");
+        fi.focus(); fi.select();
+      }, 20);
+    }
     syncChromeHeight();
   }
 
   // Click on blurred backdrop outside the drawer/card closes it.
-  ["shields-backdrop", "history-backdrop", "settings-backdrop"].forEach((id) => {
+  ["shields-backdrop", "history-backdrop", "downloads-backdrop", "settings-backdrop"].forEach((id) => {
     document.getElementById(id).addEventListener("mousedown", (e) => {
       if (e.target.id === id) setOverlay(null);
     });
@@ -903,6 +997,10 @@
       e.preventDefault();
       const inp = document.getElementById("url-input");
       inp.focus(); inp.select();
+    }
+    else if (e.ctrlKey && e.key.toLowerCase() === "f") {
+      e.preventDefault();
+      setOverlay("find");
     }
     else if ((e.ctrlKey && e.key.toLowerCase() === "r") || e.key === "F5") {
       e.preventDefault(); pulseLoading(); send({ type: "reload" });
@@ -995,6 +1093,14 @@
       close.innerHTML = '<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l6 6M9 3l-6 6"/></svg>';
       close.onclick = (ev) => { ev.stopPropagation(); send({ type: "close_tab", id: tab.id }); };
 
+      if (tab.favicon) {
+        const icon = document.createElement("img");
+        icon.className = "tab-favicon";
+        icon.src = tab.favicon;
+        icon.alt = "";
+        icon.onerror = () => icon.remove();
+        el.appendChild(icon);
+      }
       el.appendChild(title);
       el.appendChild(close);
       list.appendChild(el);
@@ -1093,6 +1199,43 @@
       });
     }
 
+    // Downloads panel
+    const dlDiv = document.getElementById("downloads-list");
+    dlDiv.innerHTML = "";
+    const dls = state.downloads || [];
+    if (dls.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty-hint";
+      empty.textContent = "Brak pobranych plików w tej sesji.";
+      dlDiv.appendChild(empty);
+    } else {
+      dls.forEach((d) => {
+        const row = document.createElement("div");
+        row.className = "list-tile";
+        row.style.cursor = "default";
+        const top = document.createElement("div");
+        top.style.display = "flex";
+        top.style.justifyContent = "space-between";
+        top.style.alignItems = "center";
+        top.style.gap = "10px";
+        const label = document.createElement("span");
+        label.className = "title";
+        label.textContent = d.filename || "download";
+        const badge = document.createElement("span");
+        const st = d.status || "downloading";
+        badge.className = "dl-badge " + st;
+        badge.textContent = st === "done" ? "Ukończono" : st === "error" ? "Przerwano" : "Pobieranie...";
+        top.appendChild(label);
+        top.appendChild(badge);
+        const pathSpan = document.createElement("span");
+        pathSpan.className = "url";
+        pathSpan.textContent = d.path || d.uri || "";
+        row.appendChild(top);
+        row.appendChild(pathSpan);
+        dlDiv.appendChild(row);
+      });
+    }
+
     // History panel
     const histDiv = document.getElementById("history-list");
     histDiv.innerHTML = "";
@@ -1174,8 +1317,20 @@
     setTimeout(() => send({ type: "search_suggestions", query: "__clear__" }), 150);
   });
   urlInput.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") send({ type: "search_suggestions", query: "__clear__" });
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      send({ type: "suggestion_move", delta: 1 });
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      send({ type: "suggestion_move", delta: -1 });
+    } else if (e.key === "Escape") {
+      send({ type: "search_suggestions", query: "__clear__" });
+    }
   });
+
+  window.__feriSetInput = function (value) {
+    urlInput.value = value || "";
+  };
 
   document.getElementById("omnibox-form").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -1193,7 +1348,29 @@
   document.getElementById("btn-new-tab").onclick = () => { pulseLoading(); send({ type: "new_tab" }); };
   document.getElementById("btn-star").onclick = () => send({ type: "toggle_bookmark" });
   document.getElementById("btn-incognito").onclick = () => send({ type: "toggle_incognito" });
+  document.getElementById("btn-find").onclick = () => setOverlay(activeOverlay === "find" ? null : "find");
+  document.getElementById("btn-downloads").onclick = () => setOverlay(activeOverlay === "downloads" ? null : "downloads");
   document.getElementById("btn-history").onclick = () => setOverlay(activeOverlay === "history" ? null : "history");
+  document.getElementById("btn-open-downloads-folder").onclick = () => send({ type: "open_downloads_folder" });
+  document.getElementById("btn-close-downloads").onclick = () => setOverlay(null);
+
+  const findInput = document.getElementById("find-input");
+  function runFind(backward) {
+    const q = findInput.value;
+    if (!q) return;
+    send({ type: "find_in_page", query: q, backward: !!backward });
+  }
+  findInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); runFind(e.shiftKey); }
+    else if (e.key === "Escape") { send({ type: "find_clear" }); setOverlay(null); }
+  });
+  findInput.addEventListener("input", () => {
+    if (findInput.value) runFind(false);
+    else send({ type: "find_clear" });
+  });
+  document.getElementById("btn-find-prev").onclick = () => runFind(true);
+  document.getElementById("btn-find-next").onclick = () => runFind(false);
+  document.getElementById("btn-find-close").onclick = () => { send({ type: "find_clear" }); setOverlay(null); };
   document.getElementById("btn-adguard").onclick = () => send({ type: "open_adguard_popup" });
   document.getElementById("btn-settings").onclick = () => setOverlay(activeOverlay === "settings" ? null : "settings");
   document.getElementById("btn-shield-refresh").onclick = () => send({ type: "refresh_filters" });

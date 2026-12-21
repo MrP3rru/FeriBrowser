@@ -46,6 +46,16 @@ struct TabState {
     id: u64,
     title: String,
     url: String,
+    #[serde(default)]
+    favicon: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct DownloadItemView {
+    filename: String,
+    path: String,
+    uri: String,
+    status: String, // "downloading" | "done" | "error"
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -89,6 +99,7 @@ struct UiState {
     bookmarks: Vec<BookmarkView>,
     recent_blocked: Vec<BlockedItemView>,
     recent_history: Vec<SuggestionItem>,
+    downloads: Vec<DownloadItemView>,
     notice: Option<String>,
 }
 
@@ -135,11 +146,20 @@ enum ChromeCommand {
     CheckUpdate,
     ClearHistory,
     OpenExtensionsFolder,
+    OpenDownloadsFolder,
     OpenAdguardPopup,
+    FindInPage {
+        query: String,
+        backward: bool,
+    },
+    FindClear,
     ToggleBookmark,
     ToggleIncognito,
     SearchSuggestions {
         query: String,
+    },
+    SuggestionMove {
+        delta: i32,
     },
     SetChromeMode {
         overlay_open: bool,
@@ -160,6 +180,19 @@ enum UserEvent {
         tab_id: u64,
         title: String,
     },
+    ContentFaviconChanged {
+        tab_id: u64,
+        favicon: String,
+    },
+    DownloadStarted {
+        filename: String,
+        path: String,
+        uri: String,
+    },
+    DownloadFinished {
+        path: String,
+        completed: bool,
+    },
     ProcessCrashed {
         tab_id: u64,
     },
@@ -176,7 +209,6 @@ enum UserEvent {
     },
     WebSuggestionsReady {
         seq: u64,
-        query: String,
         suggestions: Vec<String>,
     },
     UpdateAvailable(String),
@@ -185,6 +217,7 @@ enum UserEvent {
 pub(crate) struct AppState {
     tabs: Vec<TabState>,
     closed_tabs: ClosedTabsStack,
+    downloads: Vec<DownloadItemView>,
     active_tab_id: u64,
     next_tab_id: u64,
     pub(crate) pipeline: RequestPipeline,
@@ -203,6 +236,8 @@ pub(crate) struct AppState {
     search_engine: String,
     suggestion_seq: u64,
     last_suggestion_query: String,
+    suggestion_items: Vec<SuggestionItem>,
+    suggestion_selected: Option<usize>,
     overlay_open: bool,
     overlay_height: f64,
     show_bookmarks: bool,
@@ -347,6 +382,7 @@ impl AppState {
             bookmarks,
             recent_blocked,
             recent_history,
+            downloads: self.downloads.clone(),
             notice: self.last_notice.take(),
         }
     }
@@ -579,7 +615,9 @@ fn spawn_tab_webview(
         });
 
     #[cfg(windows)]
-    let builder = builder.with_browser_extensions_enabled(true);
+    let builder = builder
+        .with_browser_extensions_enabled(true)
+        .with_additional_browser_args("--enable-smooth-scrolling");
 
     let builder = if is_internal_url(initial_url) {
         builder.with_html(NEWTAB_HTML)
@@ -596,9 +634,15 @@ fn spawn_tab_webview(
     };
 
     #[cfg(windows)]
-    if tab_id == 1 {
+    {
         let ext_dir = updater::extensions_dir();
-        webview2_hooks::attach_webview2_extensions(&wv, tab_id, proxy.clone(), &ext_dir);
+        webview2_hooks::attach_webview2_extensions(
+            &wv,
+            tab_id,
+            proxy.clone(),
+            &ext_dir,
+            tab_id == 1,
+        );
     }
 
     if is_internal_url(initial_url) {
@@ -610,8 +654,13 @@ fn spawn_tab_webview(
 fn main() {
     tracing_subscriber::fmt().with_env_filter("info").init();
 
+    let is_incognito = std::env::args().any(|a| a == "--incognito");
     let webview_cfg = WebView2Config::default();
-    let storage = open_persistent_storage();
+    let storage = if is_incognito {
+        Storage::in_memory().unwrap_or_else(|_| open_persistent_storage())
+    } else {
+        open_persistent_storage()
+    };
     // Skip loading a ~29 MB `adblock-rust` snapshot when AdGuard MV3 runs natively.
     let adblock = AdblockEngine::from_filter_lists(&[]);
     let phishing =
@@ -660,8 +709,13 @@ fn main() {
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
 
+    let window_title = if is_incognito {
+        "Feri Browser — Incognito"
+    } else {
+        "Feri Browser"
+    };
     let window = match WindowBuilder::new()
-        .with_title("Feri Browser")
+        .with_title(window_title)
         .with_decorations(false)
         .with_background_color((10, 14, 24, 255))
         .with_inner_size(LogicalSize::new(1280.0, 820.0))
@@ -700,12 +754,17 @@ fn main() {
         }
     };
 
-    let restored_tabs = load_session_tabs(&storage, initial_restore_session);
+    let restored_tabs = if is_incognito {
+        Vec::new()
+    } else {
+        load_session_tabs(&storage, initial_restore_session)
+    };
     let initial_tabs = if restored_tabs.is_empty() {
         vec![TabState {
             id: 1,
             title: "Feri Start".to_string(),
             url: HOME_URL.to_string(),
+            favicon: String::new(),
         }]
     } else {
         restored_tabs
@@ -724,11 +783,12 @@ fn main() {
     let state = Rc::new(RefCell::new(AppState {
         tabs: initial_tabs,
         closed_tabs: ClosedTabsStack::default(),
+        downloads: Vec::new(),
         active_tab_id: 1,
         next_tab_id,
         pipeline,
         storage,
-        incognito: false,
+        incognito: is_incognito,
         aggressive_mode: false,
         shield_updating: true,
         shield_error: false,
@@ -742,13 +802,20 @@ fn main() {
         search_engine: initial_search_engine,
         suggestion_seq: 0,
         last_suggestion_query: String::new(),
+        suggestion_items: Vec::new(),
+        suggestion_selected: None,
         overlay_open: false,
         overlay_height: 0.0,
         show_bookmarks: false,
         last_notice: None,
     }));
 
-    let profile_dir = updater::data_dir().join("webview_profile");
+    let incognito_profile_dir = is_incognito.then(|| {
+        std::env::temp_dir().join(format!("FeriBrowser_incognito_{}", std::process::id()))
+    });
+    let profile_dir = incognito_profile_dir
+        .clone()
+        .unwrap_or_else(|| updater::data_dir().join("webview_profile"));
     let _ = std::fs::create_dir_all(&profile_dir);
     let mut web_context = WebContext::new(Some(profile_dir));
 
@@ -760,14 +827,16 @@ fn main() {
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,"Segoe UI",sans-serif}
 html,body{background:#0b1020;color:#f8fafc;overflow:hidden;border:1px solid rgba(0,242,254,.32);border-radius:12px;height:100%;padding:6px}
 .item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 12px;border-radius:8px;cursor:pointer;min-width:0}
-.item:hover{background:rgba(0,242,254,.16)}
+.item:hover,.item.active{background:rgba(0,242,254,.20)}
 .t{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
 .u{font-size:11.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42%;flex-shrink:0}
 </style></head><body><div id="list"></div><script>
+let currentItems = [];
 window.__setItems = function(items){
+  currentItems = items || [];
   const list = document.getElementById("list"); list.innerHTML = "";
-  items.forEach(it => {
-    const d = document.createElement("div"); d.className = "item";
+  currentItems.forEach((it, idx) => {
+    const d = document.createElement("div"); d.className = "item"; d.dataset.idx = String(idx);
     const t = document.createElement("div"); t.className = "t"; t.textContent = it.title || it.url;
     const u = document.createElement("div"); u.className = "u"; u.textContent = it.url;
     d.appendChild(t); d.appendChild(u);
@@ -776,6 +845,11 @@ window.__setItems = function(items){
       window.ipc.postMessage(JSON.stringify({ type: "navigate", input: it.url }));
     };
     list.appendChild(d);
+  });
+};
+window.__setSelected = function(idx){
+  document.querySelectorAll(".item").forEach((el, i) => {
+    el.classList.toggle("active", i === idx);
   });
 };
 </script></body></html>"#;
@@ -860,6 +934,10 @@ window.__setItems = function(items){
                 } else {
                     let app = state.borrow();
                     save_session_tabs(&app.storage, &app.tabs, app.restore_session, app.incognito);
+                    drop(app);
+                    if let Some(ref temp_dir) = incognito_profile_dir {
+                        let _ = std::fs::remove_dir_all(temp_dir);
+                    }
                     *control_flow = ControlFlow::Exit;
                 }
             }
@@ -981,6 +1059,38 @@ window.__setItems = function(items){
                             }
                             layout_needed = true;
                         }
+                        UserEvent::ContentFaviconChanged { tab_id, favicon } => {
+                            let safe = favicon.starts_with("https://")
+                                || favicon.starts_with("http://")
+                                || favicon.starts_with("data:image/");
+                            if let Some(tab) = app.tab_mut(tab_id) {
+                                tab.favicon = if safe { favicon } else { String::new() };
+                            }
+                        }
+                        UserEvent::DownloadStarted {
+                            filename,
+                            path,
+                            uri,
+                        } => {
+                            app.downloads.insert(
+                                0,
+                                DownloadItemView {
+                                    filename: filename.clone(),
+                                    path,
+                                    uri,
+                                    status: "downloading".to_string(),
+                                },
+                            );
+                            if app.downloads.len() > 40 {
+                                app.downloads.truncate(40);
+                            }
+                            app.last_notice = Some(format!("Pobieranie: {filename}"));
+                        }
+                        UserEvent::DownloadFinished { path, completed } => {
+                            if let Some(item) = app.downloads.iter_mut().find(|d| d.path == path) {
+                                item.status = if completed { "done" } else { "error" }.to_string();
+                            }
+                        }
                         UserEvent::ProcessCrashed { tab_id } => {
                             if let Some(wv) = tab_views.get(&tab_id) {
                                 let _ = wv.load_html(SECURITY_WARNING_HTML);
@@ -1001,6 +1111,7 @@ window.__setItems = function(items){
                                         title
                                     },
                                     url: url.clone(),
+                                    favicon: String::new(),
                                 });
                                 app.active_tab_id = id;
                                 new_tab_to_spawn = Some((id, url));
@@ -1038,42 +1149,44 @@ window.__setItems = function(items){
                         }
                         UserEvent::WebSuggestionsReady {
                             seq,
-                            query,
                             suggestions,
                         } => {
-                            if seq != app.suggestion_seq || suggestions.is_empty() {
+                            if seq != app.suggestion_seq {
                                 return;
                             }
-                            let mut items: Vec<SuggestionItem> = app
-                                .storage
-                                .search_history(&query, 6)
-                                .unwrap_or_default()
+                            if suggestions.is_empty() {
+                                app.suggestion_items.clear();
+                                app.suggestion_selected = None;
+                                #[cfg(windows)]
+                                if let Some((_, _, raw_hwnd)) = suggestions_popup {
+                                    webview2_hooks::hide_window_no_activate(raw_hwnd);
+                                }
+                                return;
+                            }
+                            // Search-engine suggestions only (no recently visited history).
+                            let items: Vec<SuggestionItem> = suggestions
                                 .into_iter()
-                                .filter(|h| !is_internal_url(&h.url))
-                                .take(3)
-                                .map(|h| SuggestionItem {
-                                    title: h.title,
-                                    url: h.url,
+                                .map(|s| {
+                                    let target = normalize_omnibox_input(
+                                        &s,
+                                        &app.search_engine,
+                                        app.safe_search,
+                                    );
+                                    SuggestionItem {
+                                        title: s,
+                                        url: target,
+                                    }
                                 })
                                 .collect();
-                            for s in suggestions {
-                                let target = normalize_omnibox_input(
-                                    &s,
-                                    &app.search_engine,
-                                    app.safe_search,
-                                );
-                                items.push(SuggestionItem {
-                                    title: s,
-                                    url: target,
-                                });
-                            }
+                            app.suggestion_items = items.clone();
+                            app.suggestion_selected = None;
                             let scale = window.scale_factor();
                             let main_pos = window
                                 .outer_position()
                                 .unwrap_or(PhysicalPosition::new(80, 80));
                             let main_size = window.inner_size().to_logical::<f64>(scale);
                             let pop_w = (main_size.width - 280.0).clamp(480.0, 960.0);
-                            let pop_h = (items.len() as f64 * 36.0 + 16.0).min(290.0);
+                            let pop_h = (items.len() as f64 * 36.0 + 16.0).min(240.0);
                             let pop_x = (main_pos.x as f64 / scale) + 18.0;
                             let pop_y = (main_pos.y as f64 / scale) + CHROME_BAR_COMPACT + 2.0;
                             let json =
@@ -1154,6 +1267,8 @@ window.__setItems = function(items){
                                 if query == "__clear__" {
                                     app.suggestion_seq += 1;
                                     app.last_suggestion_query.clear();
+                                    app.suggestion_items.clear();
+                                    app.suggestion_selected = None;
                                     #[cfg(windows)]
                                     if let Some((_, _, raw_hwnd)) = suggestions_popup {
                                         webview2_hooks::hide_window_no_activate(raw_hwnd);
@@ -1170,52 +1285,35 @@ window.__setItems = function(items){
                                         updater::fetch_search_suggestions(&engine_for_bg, &query);
                                     let _ = bg_proxy.send_event(UserEvent::WebSuggestionsReady {
                                         seq,
-                                        query,
                                         suggestions,
                                     });
                                 });
-
-                                let items: Vec<SuggestionItem> = app
-                                    .storage
-                                    .search_history(&app.last_suggestion_query, 10)
-                                    .unwrap_or_default()
-                                    .into_iter()
-                                    .filter(|h| !is_internal_url(&h.url))
-                                    .take(4)
-                                    .map(|h| SuggestionItem {
-                                        title: h.title,
-                                        url: h.url,
-                                    })
-                                    .collect();
-                                if !items.is_empty() {
-                                    let scale = window.scale_factor();
-                                    let main_pos = window
-                                        .outer_position()
-                                        .unwrap_or(PhysicalPosition::new(80, 80));
-                                    let main_size = window.inner_size().to_logical::<f64>(scale);
-                                    let pop_w = (main_size.width - 280.0).clamp(480.0, 960.0);
-                                    let pop_h = (items.len() as f64 * 36.0 + 16.0).min(240.0);
-                                    let pop_x = (main_pos.x as f64 / scale) + 18.0;
-                                    let pop_y =
-                                        (main_pos.y as f64 / scale) + CHROME_BAR_COMPACT + 2.0;
-
-                                    let json =
-                                        serde_json::to_string(&items).unwrap_or_else(|_| "[]".into());
-                                    if let Some((ref pop_win, ref pop_wv, raw_hwnd)) =
-                                        suggestions_popup
-                                    {
-                                        pop_win.set_inner_size(LogicalSize::new(pop_w, pop_h));
-                                        pop_win
-                                            .set_outer_position(LogicalPosition::new(pop_x, pop_y));
-                                        let js = format!(
-                                            "window.__setItems && window.__setItems({json});"
-                                        );
-                                        let _ = pop_wv.evaluate_script(&js);
-                                        #[cfg(windows)]
-                                        webview2_hooks::show_window_no_activate(raw_hwnd);
-                                        #[cfg(not(windows))]
-                                        let _ = raw_hwnd;
+                                return;
+                            }
+                            ChromeCommand::SuggestionMove { delta } => {
+                                let len = app.suggestion_items.len();
+                                if len == 0 {
+                                    return;
+                                }
+                                let next = match app.suggestion_selected {
+                                    None if delta > 0 => 0,
+                                    None => len - 1,
+                                    Some(cur) => {
+                                        ((cur as isize + delta as isize).rem_euclid(len as isize))
+                                            as usize
                                     }
+                                };
+                                app.suggestion_selected = Some(next);
+                                let chosen = app.suggestion_items[next].title.clone();
+                                if let Some((_, ref pop_wv, _)) = suggestions_popup {
+                                    let _ = pop_wv.evaluate_script(&format!(
+                                        "window.__setSelected && window.__setSelected({next});"
+                                    ));
+                                }
+                                if let Ok(json) = serde_json::to_string(&chosen) {
+                                    let _ = chrome_webview.evaluate_script(&format!(
+                                        "window.__feriSetInput && window.__feriSetInput({json});"
+                                    ));
                                 }
                                 return;
                             }
@@ -1270,6 +1368,7 @@ window.__setItems = function(items){
                                     id,
                                     title: "Feri Start".to_string(),
                                     url: HOME_URL.to_string(),
+                                    favicon: String::new(),
                                 });
                                 app.active_tab_id = id;
                                 new_tab_to_spawn = Some((id, HOME_URL.to_string()));
@@ -1283,6 +1382,7 @@ window.__setItems = function(items){
                                         id,
                                         title: closed.title,
                                         url: closed.url.clone(),
+                                        favicon: String::new(),
                                     });
                                     app.active_tab_id = id;
                                     new_tab_to_spawn = Some((id, closed.url));
@@ -1379,14 +1479,45 @@ window.__setItems = function(items){
                                 }
                             }
                             ChromeCommand::ToggleIncognito => {
-                                app.incognito = !app.incognito;
-                                if app.incognito {
-                                    if let Ok(mem) = Storage::in_memory() {
-                                        app.storage = mem;
-                                    }
-                                } else {
-                                    app.storage = open_persistent_storage();
+                                if let Ok(exe) = std::env::current_exe() {
+                                    let _ = std::process::Command::new(exe)
+                                        .arg("--incognito")
+                                        .spawn();
                                 }
+                            }
+                            ChromeCommand::FindInPage { query, backward } => {
+                                if !query.is_empty() {
+                                    if let (Ok(q_json), Some(wv)) = (
+                                        serde_json::to_string(&query),
+                                        tab_views.get(&app.active_tab_id),
+                                    ) {
+                                        let dir = if backward { "true" } else { "false" };
+                                        let js = format!(
+                                            "window.find({q_json}, false, {dir}, true, false, true, false);"
+                                        );
+                                        let _ = wv.evaluate_script(&js);
+                                    }
+                                }
+                                return;
+                            }
+                            ChromeCommand::FindClear => {
+                                if let Some(wv) = tab_views.get(&app.active_tab_id) {
+                                    let _ = wv.evaluate_script(
+                                        "window.getSelection && window.getSelection().removeAllRanges();",
+                                    );
+                                }
+                                return;
+                            }
+                            ChromeCommand::OpenDownloadsFolder => {
+                                #[cfg(windows)]
+                                {
+                                    let dir = webview2_hooks::default_downloads_dir();
+                                    let _ = std::fs::create_dir_all(&dir);
+                                    let _ = std::process::Command::new("explorer.exe")
+                                        .arg(dir)
+                                        .spawn();
+                                }
+                                return;
                             }
                             ChromeCommand::ToggleShields => {
                                 app.pipeline.shields_enabled = !app.pipeline.shields_enabled;

@@ -192,6 +192,70 @@ impl PhishingBlocklist {
     }
 }
 
+/// Sanitizes a download filename against path traversal, reserved Windows device names,
+/// control characters, and illegal path characters.
+pub fn sanitize_download_filename(raw_path: &str) -> String {
+    let base = raw_path
+        .rsplit(['\\', '/'])
+        .next()
+        .unwrap_or("download")
+        .trim();
+
+    let mut cleaned: String = base
+        .chars()
+        .map(|c| {
+            if c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+
+    cleaned = cleaned
+        .trim_matches(|c: char| c == ' ' || c == '.')
+        .to_string();
+
+    if cleaned.is_empty() {
+        return "download".to_string();
+    }
+
+    let stem_upper = cleaned.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let is_reserved = matches!(
+        stem_upper.as_str(),
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
+    );
+    if is_reserved {
+        cleaned.insert(0, '_');
+    }
+
+    if cleaned.chars().count() > 140 {
+        cleaned = cleaned.chars().take(140).collect();
+    }
+    cleaned
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -263,6 +327,20 @@ mod tests {
                 true
             ),
             PopupDecision::AllowAuthPopup
+        );
+    }
+
+    #[test]
+    fn sanitizes_download_filenames_against_traversal_and_reserved_names() {
+        assert_eq!(
+            sanitize_download_filename(r"..\..\evil\report:2026*.pdf"),
+            "report_2026_.pdf"
+        );
+        assert_eq!(sanitize_download_filename("CON.txt"), "_CON.txt");
+        assert_eq!(sanitize_download_filename("   ...  "), "download");
+        assert_eq!(
+            sanitize_download_filename("safe_file-1.zip"),
+            "safe_file-1.zip"
         );
     }
 }
