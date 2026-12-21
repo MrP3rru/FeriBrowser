@@ -141,9 +141,7 @@ impl AppState {
     }
 
     pub(crate) fn active_url(&self) -> String {
-        self.active_tab()
-            .map(|t| t.url.clone())
-            .unwrap_or_default()
+        self.active_tab().map(|t| t.url.clone()).unwrap_or_default()
     }
 
     fn sync_shields_for_domain(&mut self, domain: &str) {
@@ -284,8 +282,8 @@ fn main() {
                 "||outbrain.com^$third-party",
             ])
         });
-    let phishing = updater::load_cached_phishing()
-        .unwrap_or_else(|| PhishingBlocklist::from_domain_lines(""));
+    let phishing =
+        updater::load_cached_phishing().unwrap_or_else(|| PhishingBlocklist::from_domain_lines(""));
     let pipeline = RequestPipeline::new(adblock, phishing, true);
 
     info!(
@@ -387,13 +385,12 @@ fn main() {
         .with_navigation_handler(move |url| {
             let mut app = nav_state.borrow_mut();
             let current = app.active_url();
-            let outcome = app
-                .pipeline
-                .on_resource_request(&url, 1, &current, ResourceKind::MainFrame);
+            let outcome =
+                app.pipeline
+                    .on_resource_request(&url, 1, &current, ResourceKind::MainFrame);
             if matches!(outcome, InterceptOutcome::Block { .. }) {
-                let _ = nav_proxy.send_event(UserEvent::NavigationBlocked(format!(
-                    "Zablokowano: {url}"
-                )));
+                let _ = nav_proxy
+                    .send_event(UserEvent::NavigationBlocked(format!("Zablokowano: {url}")));
                 return false;
             }
             if let Err(err) = app.pipeline.prepare_navigation(&url) {
@@ -411,7 +408,10 @@ fn main() {
         .with_new_window_req_handler(move |target_url, _features| {
             let app = popup_state.borrow();
             let source = app.active_url();
-            match app.pipeline.on_new_window_request(&source, &target_url, false) {
+            match app
+                .pipeline
+                .on_new_window_request(&source, &target_url, false)
+            {
                 PopupDecision::Allow => wry::NewWindowResponse::Allow,
                 PopupDecision::BlockThirdParty => {
                     let _ = popup_proxy.send_event(UserEvent::PopupBlocked(format!(

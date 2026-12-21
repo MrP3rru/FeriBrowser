@@ -141,7 +141,9 @@ mod tests {
             .expect_err("must reject tampered bytes");
         assert!(matches!(err, UpdateError::ChecksumMismatch { .. }));
 
-        let wrong_key = SigningKey::from_bytes(&[9u8; 32]).verifying_key().to_bytes();
+        let wrong_key = SigningKey::from_bytes(&[9u8; 32])
+            .verifying_key()
+            .to_bytes();
         let sig_err = verify_release_artifact(&manifest, payload, &wrong_key)
             .expect_err("must reject wrong key");
         assert!(matches!(sig_err, UpdateError::SignatureInvalid));

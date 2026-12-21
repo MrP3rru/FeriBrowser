@@ -177,13 +177,21 @@ mod tests {
             "https://example.com/?a=1"
         );
 
-        pipeline.frames.set_frame_url(7, "https://video.example/embed");
+        pipeline
+            .frames
+            .set_frame_url(7, "https://video.example/embed");
         let outcome = pipeline.on_resource_request(
             "https://ads.test/preroll.js",
             7,
             "https://top.example/",
             ResourceKind::Script,
         );
-        assert!(matches!(outcome, InterceptOutcome::Block { cors_allow_origin: true, .. }));
+        assert!(matches!(
+            outcome,
+            InterceptOutcome::Block {
+                cors_allow_origin: true,
+                ..
+            }
+        ));
     }
 }

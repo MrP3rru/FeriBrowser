@@ -11,15 +11,7 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 const TRACKING_PARAMS: &[&str] = &[
-    "fbclid",
-    "gclid",
-    "dclid",
-    "msclkid",
-    "yclid",
-    "twclid",
-    "mc_eid",
-    "mc_cid",
-    "ref_src",
+    "fbclid", "gclid", "dclid", "msclkid", "yclid", "twclid", "mc_eid", "mc_cid", "ref_src",
     "igshid",
 ];
 
@@ -177,9 +169,8 @@ mod tests {
 
     #[test]
     fn strips_tracking_params_and_preserves_functional_ones() {
-        let cleaned = strip_tracking_params(
-            "https://example.com/watch?v=123&utm_source=x&fbclid=abc&t=45s",
-        );
+        let cleaned =
+            strip_tracking_params("https://example.com/watch?v=123&utm_source=x&fbclid=abc&t=45s");
         assert_eq!(cleaned, "https://example.com/watch?v=123&t=45s");
 
         let all_removed = strip_tracking_params("https://example.com/?utm_medium=email&gclid=9");
@@ -213,11 +204,19 @@ mod tests {
     #[test]
     fn popup_guard_blocks_third_party_popups() {
         assert_eq!(
-            evaluate_popup("https://video.example.com/watch", "https://example.com/info", false),
+            evaluate_popup(
+                "https://video.example.com/watch",
+                "https://example.com/info",
+                false
+            ),
             PopupDecision::Allow
         );
         assert_eq!(
-            evaluate_popup("https://video.example.com/watch", "https://ads.evil.test/pop", false),
+            evaluate_popup(
+                "https://video.example.com/watch",
+                "https://ads.evil.test/pop",
+                false
+            ),
             PopupDecision::BlockThirdParty
         );
     }

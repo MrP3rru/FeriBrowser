@@ -157,7 +157,8 @@ impl AdblockEngine {
         source_url: &str,
         resource_kind: ResourceKind,
     ) -> FilterDecision {
-        let Ok(request) = Request::new(url, source_url, resource_kind.as_adblock_str(), "GET") else {
+        let Ok(request) = Request::new(url, source_url, resource_kind.as_adblock_str(), "GET")
+        else {
             return FilterDecision::Allow;
         };
 

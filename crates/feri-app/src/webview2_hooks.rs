@@ -149,7 +149,12 @@ pub fn attach_webview2_shields(
                     "Access-Control-Allow-Origin: *\r\nContent-Type: text/plain\r\nCache-Control: no-store"
                 );
                 if let Ok(resp) = unsafe {
-                    env_ref.CreateWebResourceResponse(None, i32::from(status_code), &reason_h, headers_h)
+                    env_ref.CreateWebResourceResponse(
+                        None,
+                        i32::from(status_code),
+                        &reason_h,
+                        headers_h,
+                    )
                 } {
                     let _ = unsafe { args.SetResponse(&resp) };
                 }
