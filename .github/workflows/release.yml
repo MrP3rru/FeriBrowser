@@ -1,0 +1,43 @@
+name: Release (Git Updater)
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Run tests before release
+        run: cargo test --workspace
+      - name: Build release binary
+        run: cargo build --release -p feri-app
+      - name: Generate SHA-256 and latest.json manifest
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          $exe = "target/release/FeriBrowser.exe"
+          $hash = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLowerInvariant()
+          $manifest = @{
+            version = $version
+            download_url = "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/FeriBrowser.exe"
+            sha256 = $hash
+            signature_ed25519 = "REPLACE_WITH_CI_ED25519_SIGNATURE"
+            notes = "Feri Browser release ${{ github.ref_name }}"
+          } | ConvertTo-Json -Depth 4
+          $manifest | Set-Content -Path "latest.json" -Encoding UTF8
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            target/release/FeriBrowser.exe
+            latest.json

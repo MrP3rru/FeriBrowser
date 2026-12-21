@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "lists": [
+    {
+      "id": "easylist",
+      "name": "EasyList",
+      "kind": "adblock",
+      "url": "https://easylist.to/easylist/easylist.txt",
+      "enabled": true
+    },
+    {
+      "id": "easyprivacy",
+      "name": "EasyPrivacy",
+      "kind": "adblock",
+      "url": "https://easylist.to/easylist/easyprivacy.txt",
+      "enabled": true
+    },
+    {
+      "id": "adguard-base",
+      "name": "AdGuard Base Filter",
+      "kind": "adblock",
+      "url": "https://filters.adtidy.org/extension/ublock/filters/2.txt",
+      "enabled": true
+    },
+    {
+      "id": "adguard-tracking",
+      "name": "AdGuard Tracking Protection",
+      "kind": "adblock",
+      "url": "https://filters.adtidy.org/extension/ublock/filters/3.txt",
+      "enabled": true
+    },
+    {
+      "id": "adguard-annoyances",
+      "name": "AdGuard Annoyances (Popups/Overlays)",
+      "kind": "adblock",
+      "url": "https://filters.adtidy.org/extension/ublock/filters/14.txt",
+      "enabled": true
+    },
+    {
+      "id": "polish-filters",
+      "name": "Official Polish Filters (Majkiit)",
+      "kind": "adblock",
+      "url": "https://raw.githubusercontent.com/MajkiIT/polish-ads-filter/master/polish-adblock-filters/adblock.txt",
+      "enabled": true
+    },
+    {
+      "id": "cert-polska-phishing",
+      "name": "CERT Polska Phishing Domains",
+      "kind": "hosts_domains",
+      "url": "https://hole.cert.pl/domains/v2/domains.txt",
+      "enabled": true
+    }
+  ]
+}

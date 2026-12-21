@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Feri UI</title>
+<style>
+  :root {
+    --bg: #0b0f19;
+    --glass: rgba(255, 255, 255, 0.06);
+    --glass-strong: rgba(255, 255, 255, 0.12);
+    --border: rgba(255, 255, 255, 0.14);
+    --text: #eef2ff;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --shield-on: #22c55e;
+    --shield-off: #f97316;
+    --win-min: #f59e0b;
+    --win-max: #22c55e;
+    --win-close: #ef4444;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(circle at 12% -20%, rgba(56, 189, 248, 0.24), transparent 45%),
+      radial-gradient(circle at 88% -10%, rgba(99, 102, 241, 0.22), transparent 45%),
+      var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+
+  body.incognito {
+    background:
+      radial-gradient(circle at 12% -20%, rgba(168, 85, 247, 0.28), transparent 45%),
+      radial-gradient(circle at 88% -10%, rgba(59, 130, 246, 0.22), transparent 45%),
+      #0f0a1c;
+  }
+
+  .shell {
+    display: flex;
+    flex-direction: column;
+    padding: 6px 10px 6px;
+    gap: 5px;
+    position: relative;
+  }
+
+  /* Row 1: Tabs + Drag region + Rounded-square colored window buttons */
+  .tabs-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    cursor: grab;
+  }
+  .tabs-row:active { cursor: grabbing; }
+
+  .tabs-list {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    max-width: calc(100% - 140px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs-list::-webkit-scrollbar { display: none; }
+
+  .drag-spacer {
+    flex: 1;
+    height: 100%;
+    min-width: 32px;
+  }
+
+  .tab {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 27px;
+    min-width: 108px;
+    max-width: 205px;
+    padding: 0 9px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid transparent;
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  }
+  .tab:hover { background: var(--glass); color: var(--text); }
+  .tab.active {
+    background: var(--glass-strong);
+    border-color: var(--border);
+    color: var(--text);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+  .tab-title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .tab-close {
+    width: 16px; height: 16px; border-radius: 5px; border: none;
+    background: transparent; color: var(--muted); font-size: 13px; cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .tab-close:hover { background: rgba(255, 255, 255, 0.16); color: var(--text); }
+
+  /* Small rounded-square colored window controls */
+  .win-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 6px;
+    cursor: default;
+  }
+  .win-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #0b0f19;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease;
+  }
+  .win-btn:hover { transform: scale(1.07); filter: brightness(1.1); }
+  .win-btn:active { transform: scale(0.95); }
+  .win-btn.min { background: var(--win-min); box-shadow: 0 0 8px rgba(245, 158, 11, 0.25); }
+  .win-btn.max { background: var(--win-max); box-shadow: 0 0 8px rgba(34, 197, 94, 0.25); }
+  .win-btn.close { background: var(--win-close); color: #fff; box-shadow: 0 0 8px rgba(239, 68, 68, 0.30); }
+
+  /* Row 2: Navigation + Omnibox + Shields */
+  .nav-row { display: flex; align-items: center; gap: 6px; height: 34px; }
+
+  .icon-btn {
+    width: 28px; height: 28px; border-radius: 8px;
+    border: 1px solid transparent; background: transparent; color: var(--text);
+    font-size: 14px; cursor: pointer; display: grid; place-items: center;
+    transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+  }
+  .icon-btn:hover { background: var(--glass); border-color: var(--border); }
+  .icon-btn:active { transform: scale(0.94); }
+  .icon-btn.bookmarked { color: #facc15; }
+  .icon-btn.incognito-on {
+    color: #e9d5ff;
+    background: rgba(168, 85, 247, 0.25);
+    border-color: rgba(168, 85, 247, 0.55);
+  }
+
+  .omnibox {
+    flex: 1; display: flex; align-items: center; gap: 7px;
+    height: 32px; padding: 0 10px; border-radius: 11px;
+    background: rgba(15, 23, 42, 0.74); border: 1px solid var(--border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .omnibox:focus-within {
+    background: rgba(15, 23, 42, 0.94);
+    border-color: rgba(56, 189, 248, 0.65);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+  }
+  .lock { font-size: 11px; color: var(--shield-on); }
+  #url-input {
+    flex: 1; border: none; outline: none; background: transparent;
+    color: var(--text); font-size: 13px; user-select: text;
+  }
+  #url-input::placeholder { color: var(--muted); }
+
+  .shield-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 32px; padding: 0 11px; border-radius: 11px;
+    border: 1px solid rgba(34, 197, 94, 0.45);
+    background: rgba(34, 197, 94, 0.14); color: #bbf7d0;
+    font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .shield-pill.off {
+    border-color: rgba(249, 115, 22, 0.5);
+    background: rgba(249, 115, 22, 0.16); color: #fed7aa;
+  }
+  .status-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--shield-on); box-shadow: 0 0 8px var(--shield-on);
+  }
+  .shield-pill.off .status-dot { background: var(--shield-off); box-shadow: 0 0 8px var(--shield-off); }
+
+  /* Row 3: Bookmarks bar */
+  .bookmarks-bar {
+    display: flex; align-items: center; gap: 5px; height: 24px;
+    overflow: hidden; font-size: 11px;
+  }
+  .bm-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    height: 22px; max-width: 170px; padding: 0 8px;
+    border-radius: 7px; border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.04); color: var(--muted);
+    cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .bm-chip:hover { background: var(--glass-strong); color: var(--text); border-color: var(--border); }
+  .notice {
+    margin-left: auto; font-size: 11px; color: #bae6fd;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px;
+  }
+
+  /* Overlay panel (Suggestions OR Shields inspector) */
+  .overlay-panel {
+    margin-top: 2px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: rgba(11, 15, 25, 0.96);
+    padding: 10px 12px;
+    display: none;
+    max-height: 230px;
+    overflow-y: auto;
+  }
+  .overlay-panel.visible { display: block; }
+  .panel-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 8px; font-size: 12px; font-weight: 600;
+  }
+  .panel-actions { display: flex; gap: 8px; align-items: center; }
+  .toggle-btn {
+    padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--glass); color: var(--text); cursor: pointer;
+  }
+  .toggle-btn.on { border-color: rgba(34, 197, 94, 0.55); background: rgba(34, 197, 94, 0.18); color: #bbf7d0; }
+  .list-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 5px 8px; border-radius: 7px; font-size: 12px; cursor: pointer;
+  }
+  .list-item:hover { background: var(--glass); }
+  .list-item .url { color: var(--muted); font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .tag-blocked {
+    font-size: 10px; font-weight: 700; color: #fca5a5;
+    background: rgba(239, 68, 68, 0.18); border-radius: 5px; padding: 1px 6px; flex-shrink: 0;
+  }
+  .empty-hint { color: var(--muted); font-size: 11px; padding: 6px 2px; }
+</style>
+</head>
+<body>
+  <div class="shell">
+    <div class="tabs-row" id="drag-area">
+      <div class="tabs-list" id="tabs-list"></div>
+      <button class="icon-btn" id="btn-new-tab" title="Nowa karta (Ctrl+T)">+</button>
+      <div class="drag-spacer" id="drag-spacer"></div>
+      <div class="win-controls">
+        <button class="win-btn min" id="btn-win-min" title="Minimalizuj">&minus;</button>
+        <button class="win-btn max" id="btn-win-max" title="Maksymalizuj">&#9633;</button>
+        <button class="win-btn close" id="btn-win-close" title="Zamknij">&times;</button>
+      </div>
+    </div>
+
+    <div class="nav-row">
+      <button class="icon-btn" id="btn-back" title="Wstecz (Alt+&#8592;)">&#8592;</button>
+      <button class="icon-btn" id="btn-forward" title="Dalej (Alt+&#8594;)">&#8594;</button>
+      <button class="icon-btn" id="btn-reload" title="Odśwież (Ctrl+R)">&#8635;</button>
+      <form class="omnibox" id="omnibox-form" autocomplete="off">
+        <span class="lock" id="lock-icon">&#128274;</span>
+        <input id="url-input" type="text" placeholder="Wpisz adres URL lub szukaj z Feri..." spellcheck="false" />
+        <button type="button" class="icon-btn" id="btn-star" title="Dodaj / usuń zakładkę">&#9734;</button>
+      </form>
+      <button class="icon-btn" id="btn-incognito" title="Przełącz tryb Incognito">&#128373;</button>
+      <button class="shield-pill" id="btn-shields" title="Panel Feri Shields">
+        <span class="status-dot"></span>
+        <span id="shield-label">Shields ON &middot; 0</span>
+      </button>
+    </div>
+
+    <div class="bookmarks-bar" id="bookmarks-bar">
+      <span class="notice" id="notice"></span>
+    </div>
+
+    <div class="overlay-panel" id="shields-panel">
+      <div class="panel-header">
+        <span id="shields-domain">Feri Shields</span>
+        <div class="panel-actions">
+          <button class="toggle-btn on" id="btn-domain-shield">Dla tej domeny: ON</button>
+          <button class="toggle-btn" id="btn-close-panel">Zamknij</button>
+        </div>
+      </div>
+      <div id="blocked-log"></div>
+    </div>
+
+    <div class="overlay-panel" id="suggestions-panel"></div>
+  </div>
+
+<script>
+  function send(payload) {
+    if (window.ipc && typeof window.ipc.postMessage === "function") {
+      window.ipc.postMessage(JSON.stringify(payload));
+    }
+  }
+
+  let currentState = null;
+  let shieldsOpen = false;
+  let suggestionsOpen = false;
+
+  function syncOverlayHeight() {
+    const expanded = shieldsOpen || suggestionsOpen;
+    send({ type: "set_overlay_open", open: expanded });
+  }
+
+  function closeOverlays() {
+    shieldsOpen = false;
+    suggestionsOpen = false;
+    document.getElementById("shields-panel").classList.remove("visible");
+    document.getElementById("suggestions-panel").classList.remove("visible");
+    syncOverlayHeight();
+  }
+
+  // Native window drag & double-click maximize on frameless titlebar.
+  function startDragIfEmpty(e) {
+    if (e.button !== 0) return;
+    if (e.target.closest("button") || e.target.closest(".tab")) return;
+    send({ type: "drag_window" });
+  }
+  document.getElementById("drag-area").addEventListener("mousedown", startDragIfEmpty);
+  document.getElementById("drag-spacer").addEventListener("dblclick", () => send({ type: "toggle_maximize" }));
+
+  document.getElementById("btn-win-min").onclick = () => send({ type: "minimize" });
+  document.getElementById("btn-win-max").onclick = () => send({ type: "toggle_maximize" });
+  document.getElementById("btn-win-close").onclick = () => send({ type: "close_window" });
+
+  // Keyboard shortcuts
+  window.addEventListener("keydown", (e) => {
+    if (e.ctrlKey && e.key.toLowerCase() === "t") { e.preventDefault(); send({ type: "new_tab" }); }
+    else if (e.ctrlKey && e.key.toLowerCase() === "w") {
+      e.preventDefault();
+      if (currentState) send({ type: "close_tab", id: currentState.active_tab_id });
+    }
+    else if (e.ctrlKey && e.key.toLowerCase() === "l") {
+      e.preventDefault();
+      const inp = document.getElementById("url-input");
+      inp.focus(); inp.select();
+    }
+    else if ((e.ctrlKey && e.key.toLowerCase() === "r") || e.key === "F5") {
+      e.preventDefault(); send({ type: "reload" });
+    }
+    else if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); send({ type: "back" }); }
+    else if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); send({ type: "forward" }); }
+    else if (e.key === "Escape") { closeOverlays(); }
+  });
+
+  window.__feriUpdateState = function (state) {
+    currentState = state;
+    document.body.classList.toggle("incognito", !!state.incognito);
+
+    // Tabs
+    const list = document.getElementById("tabs-list");
+    list.innerHTML = "";
+    state.tabs.forEach((tab) => {
+      const el = document.createElement("div");
+      el.className = "tab" + (tab.id === state.active_tab_id ? " active" : "");
+      el.onclick = () => send({ type: "switch_tab", id: tab.id });
+
+      const title = document.createElement("span");
+      title.className = "tab-title";
+      title.textContent = tab.title || tab.url || "Nowa karta";
+
+      const close = document.createElement("button");
+      close.className = "tab-close";
+      close.textContent = "×";
+      close.onclick = (ev) => { ev.stopPropagation(); send({ type: "close_tab", id: tab.id }); };
+
+      el.appendChild(title);
+      el.appendChild(close);
+      list.appendChild(el);
+    });
+
+    // Omnibox + bookmark star
+    const input = document.getElementById("url-input");
+    if (document.activeElement !== input) input.value = state.active_url || "";
+    const starBtn = document.getElementById("btn-star");
+    starBtn.textContent = state.active_bookmarked ? "★" : "☆";
+    starBtn.classList.toggle("bookmarked", !!state.active_bookmarked);
+
+    // Incognito button
+    document.getElementById("btn-incognito").classList.toggle("incognito-on", !!state.incognito);
+
+    // Shields pill
+    const shieldBtn = document.getElementById("btn-shields");
+    shieldBtn.classList.toggle("off", !state.shields_enabled);
+    document.getElementById("shield-label").textContent = state.shields_enabled
+      ? `Shields ON · ${state.blocked_total}`
+      : "Shields OFF";
+
+    // Bookmarks bar + notice
+    const bar = document.getElementById("bookmarks-bar");
+    bar.innerHTML = "";
+    (state.bookmarks || []).forEach((bm) => {
+      const chip = document.createElement("button");
+      chip.className = "bm-chip";
+      chip.textContent = "★ " + (bm.title || bm.url);
+      chip.title = bm.url;
+      chip.onclick = () => send({ type: "navigate", input: bm.url });
+      bar.appendChild(chip);
+    });
+    if (state.notice) {
+      const notice = document.createElement("span");
+      notice.className = "notice";
+      notice.textContent = state.notice;
+      bar.appendChild(notice);
+    }
+
+    // Shields popover content
+    document.getElementById("shields-domain").textContent =
+      `Feri Shields — ${state.active_domain || "brak domeny"}`;
+    const domBtn = document.getElementById("btn-domain-shield");
+    domBtn.textContent = state.shields_enabled ? "Wyłącz Shields" : "Włącz Shields";
+    domBtn.classList.toggle("on", !!state.shields_enabled);
+
+    const logDiv = document.getElementById("blocked-log");
+    logDiv.innerHTML = "";
+    const entries = state.recent_blocked || [];
+    if (entries.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty-hint";
+      empty.textContent = "Brak zablokowanych żądań w tej sesji.";
+      logDiv.appendChild(empty);
+    } else {
+      entries.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "list-item";
+        const urlSpan = document.createElement("span");
+        urlSpan.className = "url";
+        urlSpan.textContent = item.url;
+        const badge = document.createElement("span");
+        badge.className = "tag-blocked";
+        badge.textContent = item.kind;
+        row.appendChild(urlSpan);
+        row.appendChild(badge);
+        logDiv.appendChild(row);
+      });
+    }
+  };
+
+  window.__feriUpdateSuggestions = function (items) {
+    const panel = document.getElementById("suggestions-panel");
+    panel.innerHTML = "";
+    if (!items || items.length === 0) {
+      suggestionsOpen = false;
+      panel.classList.remove("visible");
+      syncOverlayHeight();
+      return;
+    }
+    items.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "list-item";
+      const label = document.createElement("span");
+      label.textContent = item.title || item.url;
+      const urlSpan = document.createElement("span");
+      urlSpan.className = "url";
+      urlSpan.textContent = item.url;
+      row.appendChild(label);
+      row.appendChild(urlSpan);
+      row.onclick = () => {
+        closeOverlays();
+        send({ type: "navigate", input: item.url });
+      };
+      panel.appendChild(row);
+    });
+    shieldsOpen = false;
+    document.getElementById("shields-panel").classList.remove("visible");
+    suggestionsOpen = true;
+    panel.classList.add("visible");
+    syncOverlayHeight();
+  };
+
+  const urlInput = document.getElementById("url-input");
+  urlInput.addEventListener("input", () => {
+    const q = urlInput.value.trim();
+    if (q.length >= 2) send({ type: "search_suggestions", query: q });
+    else window.__feriUpdateSuggestions([]);
+  });
+  urlInput.addEventListener("blur", () => {
+    setTimeout(() => {
+      if (suggestionsOpen) {
+        suggestionsOpen = false;
+        document.getElementById("suggestions-panel").classList.remove("visible");
+        syncOverlayHeight();
+      }
+    }, 180);
+  });
+
+  document.getElementById("omnibox-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = urlInput.value.trim();
+    if (!val) return;
+    urlInput.blur();
+    closeOverlays();
+    send({ type: "navigate", input: val });
+  });
+
+  document.getElementById("btn-back").onclick = () => send({ type: "back" });
+  document.getElementById("btn-forward").onclick = () => send({ type: "forward" });
+  document.getElementById("btn-reload").onclick = () => send({ type: "reload" });
+  document.getElementById("btn-new-tab").onclick = () => send({ type: "new_tab" });
+  document.getElementById("btn-star").onclick = () => send({ type: "toggle_bookmark" });
+  document.getElementById("btn-incognito").onclick = () => send({ type: "toggle_incognito" });
+  document.getElementById("btn-shields").onclick = () => {
+    suggestionsOpen = false;
+    document.getElementById("suggestions-panel").classList.remove("visible");
+    shieldsOpen = !shieldsOpen;
+    document.getElementById("shields-panel").classList.toggle("visible", shieldsOpen);
+    syncOverlayHeight();
+  };
+  document.getElementById("btn-domain-shield").onclick = () => send({ type: "toggle_shields" });
+  document.getElementById("btn-close-panel").onclick = closeOverlays;
+
+  send({ type: "ui_ready" });
+</script>
+</body>
+</html>

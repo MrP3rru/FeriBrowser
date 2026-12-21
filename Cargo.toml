@@ -1,0 +1,52 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/feri-storage",
+    "crates/feri-security",
+    "crates/feri-updater",
+    "crates/feri-adblock",
+    "crates/feri-engine",
+    "crates/feri-app",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+rust-version = "1.80"
+
+[workspace.dependencies]
+adblock = { version = "0.13", features = ["css-validation", "resource-assembler"] }
+ed25519-dalek = { version = "2.1", features = ["rand_core"] }
+hex = "0.4"
+rusqlite = { version = "0.32", features = ["bundled"] }
+semver = { version = "1.0", features = ["serde"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+tao = "0.38"
+thiserror = "2.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+ureq = "3.6"
+url = "2.5"
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com"] }
+winresource = "0.1"
+wry = "0.58"
+
+# Workspace crates
+feri-storage = { path = "crates/feri-storage" }
+feri-security = { path = "crates/feri-security" }
+feri-updater = { path = "crates/feri-updater" }
+feri-adblock = { path = "crates/feri-adblock" }
+feri-engine = { path = "crates/feri-engine" }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
